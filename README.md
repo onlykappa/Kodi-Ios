@@ -1,21 +1,22 @@
 <div align="center">
 
-# Kodi iOS
+# Kodi Reimagined
 
-### Kodi, rebuilt for iPhone. Portrait. Touch first. One app.
+### Kodi, rebuilt for iPhone and Windows. One app. Your accounts.
 
 **Stream. Download. Live TV. Sports.**
 
-A customized Kodi 21.3 for iPhone with its own portrait skin and a native tab bar, packed into one unsigned IPA that sets itself up on first launch.
+A customized Kodi 21.3 with its own skin for each screen: a portrait, touch-first app for **iPhone** (one unsigned IPA that sets itself up on first launch) and a wide, mouse-and-keyboard app for **Windows** (test builds). Free. Bring your own accounts.
 
-[![CI](https://github.com/onlykappa/Kodi-Ios/actions/workflows/import-review.yml/badge.svg)](https://github.com/onlykappa/Kodi-Ios/actions/workflows/import-review.yml)
+[![CI](https://github.com/onlykappa/Kodi-Reimagined/actions/workflows/import-review.yml/badge.svg)](https://github.com/onlykappa/Kodi-Reimagined/actions/workflows/import-review.yml)
 ![Kodi](https://img.shields.io/badge/Kodi-21.3_Omega-1f9ce0)
-![Platform](https://img.shields.io/badge/platform-iPhone_(iOS)-111827)
+![Platform](https://img.shields.io/badge/platform-iPhone_%C2%B7_Windows-111827)
 ![IPA](https://img.shields.io/badge/IPA-unsigned,_sideload-6b7280)
-[![Release](https://img.shields.io/github/v/release/onlykappa/Kodi-Ios?include_prereleases&label=release)](https://github.com/onlykappa/Kodi-Ios/releases)
+[![Release](https://img.shields.io/github/v/release/onlykappa/Kodi-Reimagined?include_prereleases&label=release)](https://github.com/onlykappa/Kodi-Reimagined/releases)
 ![Status](https://img.shields.io/badge/status-beta-bf8700)
+![Windows](https://img.shields.io/badge/Windows-test_builds-bf8700)
 
-[**Download**](https://github.com/onlykappa/Kodi-Ios/releases) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
+[**Download**](https://github.com/onlykappa/Kodi-Reimagined/releases) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
 
 <table>
 <tr>
@@ -26,7 +27,18 @@ A customized Kodi 21.3 for iPhone with its own portrait skin and a native tab ba
 </tr>
 </table>
 
-<sub>The pictures are the project's approved design mockups, not device screenshots.</sub>
+<sub>iPhone: the project's approved design mockups, not device screenshots.</sub>
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/images/win/live-for-you.png" width="300" alt="Windows Live TV"><br><sub><b>Windows: Live TV</b></sub></td>
+<td align="center" width="25%"><img src="docs/images/win/sports-live-now.png" width="300" alt="Windows Sports, Live Now"><br><sub><b>Windows: Sports</b></sub></td>
+<td align="center" width="25%"><img src="docs/images/win/movie-details.png" width="300" alt="Windows movie page"><br><sub><b>Windows: Movie page</b></sub></td>
+<td align="center" width="25%"><img src="docs/images/win/show-page.png" width="300" alt="Windows show page"><br><sub><b>Windows: Show page</b></sub></td>
+</tr>
+</table>
+
+<sub>Windows: rendered from the approved design boards in [docs/design/windows](docs/design/windows), with made-up titles. Not PC screenshots.</sub>
 
 </div>
 
@@ -43,8 +55,9 @@ Four things are at the heart of the app:
 
 And the rest:
 
-- **Made for the phone.** Big touch targets, a hero with Play and Info, continue watching and a native tab bar.
-- **AirPlay.** Cast to the TV from the player.
+- **Made for each screen.** On iPhone: big touch targets, a hero with Play and Info, continue watching and a native tab bar.
+- **AirPlay (iPhone).** Cast to the TV from the player. On Windows it is on hold.
+- **Made for the PC (Windows).** A wide top bar (Home, Movies, Live, TV, Library, Search), mouse hover and click, keyboard arrows, a right-click menu, scroll bars and a one-page Live tab.
 - **Make Home yours.** Choose which tabs and rows appear and drag them into the order you want.
 - **Notifications that explain themselves.** Each one has its own page: what happened, which title, what to do.
 - **Settings that read like iOS Settings.** Menus inside menus, rounded groups, a Settings level from Basic to Expert.
@@ -84,7 +97,7 @@ If something goes wrong, a failed check keeps the original file and shows the pr
 
 ## Live TV
 
-**Works out of the box.** No account, no setup. Free channels from several services, merged into one list. Pick a channel once: if its first source won't start, the app tries the next.
+**Works out of the box.** No account, no setup. Free channels from several services, merged into one list. Pick a channel once: if its first source won't start, the app tries the next. You can also add your own playlists; yours rank first.
 
 - For you, Local, Sports, News and More, with an Edit page to choose what shows.
 - Local news follows the area you type in.
@@ -127,10 +140,21 @@ Live playback is still being tested on the phone and is not confirmed for every 
 | Device | Tested on | Cost |
 | --- | --- | --- |
 | iPhone | iPhone 16 Pro, iOS 27.0.1 | Free |
+| Windows 10/11 (x64) | A real PC (test builds) | Free |
 
-1. Download the IPA from the [Releases](https://github.com/onlykappa/Kodi-Ios/releases) page (a build is published when the owner approves it). The IPA is **unsigned** on purpose.
+**iPhone**
+
+1. Download the IPA from the [Releases](https://github.com/onlykappa/Kodi-Reimagined/releases) page (a build is published when the owner approves it). The IPA is **unsigned** on purpose.
 2. Install it with **SideStore**: tap **+**, choose the downloaded file and wait for it to sign and install. With another sideloader, sign and install it there and trust the profile in Settings if your tool asks.
 3. Open the app and let the first-launch setup finish. It installs the bundled add-ons and turns on the skin. No file copying or profile import is needed.
+
+**Windows (test builds, published as pre-releases)**
+
+1. Download `Kodi-Reimagined-Setup-x64.exe` from [Releases](https://github.com/onlykappa/Kodi-Reimagined/releases) (the `windows-N` entries).
+2. Run it. The build is **unsigned**, so Windows SmartScreen shows a warning: choose **More info**, then **Run anyway**.
+3. A newer build installs over the old one and keeps your accounts and library. Updates also come from **Check for updates** inside the app.
+
+> **Honest note:** the portable zip has run on a real PC. The installer and the in-app updater are built by CI, but nobody has reported installing with them on a clean PC yet.
 
 ## First things to do
 
@@ -200,7 +224,8 @@ See [Reporting a bug](#reporting-a-bug).
 ## Status
 
 - **Builds and host tests:** every change is built and tested by CI (the `import-review` workflow).
-- **Beta:** most pages have been tested on an iPhone 16 Pro (iOS 27.0.1), but expect rough edges. Live TV providers are verified from a build container, not yet on a phone.
+- **Beta (iPhone):** most pages have been tested on an iPhone 16 Pro (iOS 27.0.1), but expect rough edges. Live TV providers are verified from a build container, not yet on a phone.
+- **Windows (test builds):** the portable zip runs on a real PC, with first launch, Home, arrow keys, the wheel on Home and the movie page checked. Sports and the new Live tab were tried by the project's tester on a PC. Known issues: mouse wheel steps on some pages, double-clicking an episode row, and AirPlay (on hold). The installer and in-app updater are untested on a clean PC.
 - **In development:** P2P downloading and P2P streaming. Elementum is used for downloads only today.
 - **Private data stays out of Git:** account state, tokens, Google Drive IDs, logs and media are never committed.
 
@@ -210,9 +235,9 @@ Day-to-day state: [ROADMAP.md](ROADMAP.md), [docs/PROGRESS.md](docs/PROGRESS.md)
 
 Please attach the app's log: it is the fastest way to find what went wrong.
 
-1. In Kodi, open **Settings → Export diagnostic log**. A message says the log was saved.
-2. Open the iPhone **Files** app → **On My iPhone** → **Kodi** → **Kodi Logs**. The newest file is named like `Kodi-build-N-YYYYMMDDTHHMMSSZ.log`.
-3. [Open an issue](https://github.com/onlykappa/Kodi-Ios/issues/new). Say what you tapped, what you expected and what happened, then drag the `.log` file into the comment box. If GitHub says it is too big (25 MB), zip it first.
+1. In Kodi, open **Settings → Export diagnostic log** (on Windows: **Settings → Tools and help → Export diagnostic log**). A message says the log was saved.
+2. On iPhone, open the **Files** app → **On My iPhone** → **Kodi** → **Kodi Logs**. On Windows, use the folder the message names. The newest file is named like `Kodi-build-N-YYYYMMDDTHHMMSSZ.log`.
+3. [Open an issue](https://github.com/onlykappa/Kodi-Reimagined/issues/new). Say what you tapped, what you expected and what happened, then drag the `.log` file into the comment box. If GitHub says it is too big (25 MB), zip it first.
 4. **Read the log before you post it.** It hides web links, magnets and common passwords and tokens, but it cannot catch everything, and this repository is public. Delete anything personal.
 
 ## What is in the repo
@@ -230,7 +255,7 @@ This project is built with AI coding agents. The rules they follow, the skills t
 
 ## Your content, your responsibility
 
-- **Kodi iOS is a player.** It ships no movies, shows, sports or subscriptions of its own.
+- **Kodi Reimagined is a player.** It ships no movies, shows, sports or subscriptions of its own.
 - **You choose what you connect.** Google Drive, AllDebrid, TorBox and Trakt are your own accounts, under their own terms.
 - **Free channels are public streams.** Live TV lists come from third parties. Channels can change, move or stop at any time, and some are not available in every country.
 - **No workarounds.** The app does not bypass logins, DRM or region limits, and DRM channels are not played.
