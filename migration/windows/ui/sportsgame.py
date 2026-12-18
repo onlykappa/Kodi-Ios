@@ -221,7 +221,7 @@ def empty_block():
 
 
 def left_column():
-    return score_card() + action_area() + sources_block() + empty_block() + grp(60, '')
+    return score_card() + action_area() + sources_block() + empty_block()   # no end spacer: with 'N more did not start' under Show all it pushed the column 54 px past the window and it sat scrolled
 
 
 def right_column(p_):

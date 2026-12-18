@@ -78,7 +78,7 @@ class Game(unittest.TestCase):
 
     def test_live_sources_view_fits_without_scrolling(self):
         """A live game with sources: card, Play, head, bar, three rows and Show all together fit under the header, so Show all is whole and reachable (owner test 2026-12-17: it was cut off at the bottom)."""
-        total = sg.CARD_H + 104 + 76 + 18 + 3 * sg.ROW_H + 84
+        total = sg.CARD_H + 104 + 76 + 18 + 3 * sg.ROW_H + 84 + 50   # 50: the "N more did not start" line under Show all
         self.assertLessEqual(total, sg.H - sg.TOP)
 
 
