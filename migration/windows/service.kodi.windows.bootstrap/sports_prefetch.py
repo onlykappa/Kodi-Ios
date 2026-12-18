@@ -15,6 +15,21 @@ LOOK_EVERY = 15   # seconds between looks at the live games (4b, owner 2026-12-1
 OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
 
 
+def parallel_searches(xbmc, log):
+    """How many games are searched at once: PARALLEL (1) unless the file addon_data/service.kodi.ios.bootstrap/sports-parallel.txt says 2 (a measurement switch, 2026-12-17: more than 2 is never allowed;
+    build 153 put 100+ threads in the one interpreter with 3). The file is read once at start."""
+    try:
+        import xbmcvfs
+        path = os.path.join(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.ios.bootstrap'), 'sports-parallel.txt')
+        with open(path, encoding='utf-8') as stream:
+            value = max(1, min(2, int(stream.read().strip() or 1)))
+        if value != PARALLEL:
+            log('Kodi Windows sports prefetch: %d games searched at once (sports-parallel.txt)' % value)
+        return value
+    except (OSError, ValueError, ImportError):
+        return PARALLEL
+
+
 def blocked(playing, crew_only, pages_open, modal, idle5):
     """True when no search may start now: a video plays, a one-league search owns the engine, no Sports page is open, a dialog asks for a choice, or the mouse moved in the last 5 s."""
     return bool(playing or crew_only or not pages_open or modal or not idle5)
@@ -65,7 +80,7 @@ def run(xbmc, xbmcgui, monitor, root, log):
         import xbmcvfs
         measurer = sports_measure.Measurer(xbmc, xbmcgui, xbmcvfs, sports_provider.get, busy, lambda text: log('Kodi Windows ' + text))
         shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not sports_presence.is_open(home), after=measurer.submit, priority=focused_game)
-        for number in range(1, PARALLEL):      # the extra loops start a few seconds apart so each finds a different game
+        for number in range(1, parallel):      # the extra loops start a few seconds apart so each finds a different game
             threading.Thread(target=sports_sources_prefetch.watch, name='kodi-windows-sports-prefetch-%d' % (number + 1), daemon=True,
                              args=(sports_provider.get, busy, monitor.waitForAbort, lambda text: log('Kodi Windows sports ' + text)),
                              kwargs={'poke': lambda: False, 'paused': lambda: not sports_presence.is_open(home), 'first': sports_sources_prefetch.WARM_AFTER + 4 * number, 'prefetch': shared}).start()

@@ -45,6 +45,7 @@ def idle_for_search(seen, started, now, on_wifi):
 class Prefetch:
     def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False, after=None, priority=lambda: ''):
         self.get_provider, self.busy, self.log, self.clock, self.sleep, self.paused = get_provider, busy, log, clock, sleep, paused
+        self.measured = set()   # game ids already handed to `after`
         self.priority = priority   # Windows: the id of the game the person is looking at (a focused Live Now row); it is searched before every other game
         self.after = after   # Windows only: called with the game id once its search has found sources (sizes and speeds are measured behind it); the phone passes nothing
         self.attempts = {}   # game id -> when it was last searched
@@ -81,6 +82,11 @@ class Prefetch:
                 wanted = self.priority() or ''
             except Exception:
                 wanted = ''
+            if self.after:   # Windows: a live game that already has sources (found earlier, or by its page) is measured once as well
+                for game in games:
+                    if game.get('sources') and game['id'] not in self.measured:
+                        self.measured.add(game['id'])
+                        self.after(game['id'])
             for game in sorted(games, key=lambda g: (0 if g['id'] == wanted else 1, 0 if new(g) else 1, LEAGUE_FIRST.get(g.get('league'), 99), g.get('start') or 0)):
                 if game.get('sources'):
                     continue
@@ -116,6 +122,7 @@ class Prefetch:
             count = len((found or {}).get('sources') or [])
             self.log('prefetch: %s %s: %s (search took %d s, %s s after it went live)' % (game.get('league'), gid, ('%d source(s) ready' % count) if count else 'no source yet', self.clock() - began, int(self.clock() - seen) if seen else '?'))
             if count and self.after:
+                self.measured.add(gid)
                 self.after(gid)
         except Exception as error:
             self.log('prefetch: %s failed (%s)' % (gid, type(error).__name__))
