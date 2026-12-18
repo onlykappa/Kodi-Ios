@@ -12,6 +12,7 @@ import sys
 PARALLEL = 1      # one game at a time, as on the phone. Owner 2026-12-15 (build 153): three games at once, each with up to 16 providers, put 100+ threads in Kodi's one interpreter: Sports pages drew their first frame after 9 to 55 s and queued clicks opened three pages at once.
 QUIET = 20         # seconds without mouse or key before a prefetch search may run, and it stops the moment the person acts: a game page they open has the interpreter to itself for its first 20 s (owner 2026-12-15: sources should be found faster; first sources came after 6 to 25 s beside the prefetch)
 LOOK_EVERY = 15   # seconds between looks at the live games (4b, owner 2026-12-17: a game that has just gone live is searched at once; the look is a cached read, only a search costs)
+YIELD_IDLE = 2     # seconds without input before the background source search goes full speed again
 OPEN, CREW_ONLY, POKE, SEEN = 'KodiIOS.SportsPagesOpen', 'KodiIOS.SportsCrewOnlyLeague', 'KodiIOS.SportsPoke', 'KodiIOS.SportsSeen'
 
 
@@ -74,6 +75,12 @@ def run(xbmc, xbmcgui, monitor, root, log):
                     return xbmc.getInfoLabel('Window.Property(g.%d.id)' % (control - first + 1))
             return ''
 
+        import own_sources
+
+        def using_screen():
+            """The person touched the keyboard or mouse in the last 2 s: the background search waits a moment between requests."""
+            return not xbmc.getCondVisibility('System.IdleTime(%d)' % YIELD_IDLE)
+        own_sources.YIELD_WHEN = using_screen      # this service's copy only: the game page's own search (its own script) is never slowed
         log('Kodi Windows sports prefetch: started')
         import threading
         import sports_measure
