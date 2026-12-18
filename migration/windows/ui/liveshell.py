@@ -164,6 +164,31 @@ def your_channels(root, ident=9502):
     section.append(note)
 
 
+SEARCH = 9004
+
+
+def search_icon(root, edit_group):
+    """The search icon beside Edit (design round 4): it opens the channel chooser on All channels, where the search box is."""
+    if _ctl(root, SEARCH) is not None:
+        return
+    icon = ET.fromstring('<control type="image"><left>102</left><top>19</top><width>40</width><height>40</height><aspectratio>keep</aspectratio>'
+                         '<texture colordiffuse="FFEBEBF5">special://skin/extras/icons/search.png</texture></control>')
+    button = ET.fromstring('<control type="button" id="%d"><left>80</left><top>0</top><width>84</width><height>78</height><label /><texturefocus /><texturenofocus />'
+                           '<animation effect="fade" start="100" end="65" time="0" condition="Control.HasFocus(%d)">Conditional</animation>'
+                           '<onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown></control>' % (SEARCH, SEARCH, TABS, EDIT, NAV_LIVE, TABS))
+    edit_group.append(icon)
+    edit_group.append(button)
+    _set(_ctl(root, EDIT), 'left', 170)
+    _set(_ctl(root, EDIT), 'width', 80)
+    for child in _ctl(root, EDIT).findall('onleft'):
+        child.text = str(SEARCH)
+    tabs = _ctl(root, TABS)
+    if tabs.find('onright') is None:
+        ET.SubElement(tabs, 'onright').text = str(SEARCH)
+    else:
+        tabs.find('onright').text = str(SEARCH)
+
+
 def place(page_xml, home_xml=None):
     """The shell on the page (livetabs.place first). `home_xml` is the generated portrait Home page the rings are copied from; without it only the pills are added."""
     if 'windows-live-shell' in page_xml:
@@ -226,6 +251,7 @@ def place(page_xml, home_xml=None):
                 shut.text = 'Close'
                 ctl.insert(list(ctl).index(first), shut)
         column.append(node)
+    search_icon(root, edit_group)
     marker = ET.Comment('windows-live-shell')
     controls.insert(0, marker)
     return ET.tostring(root, encoding='unicode')

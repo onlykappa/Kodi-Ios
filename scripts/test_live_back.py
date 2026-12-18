@@ -64,3 +64,20 @@ class BackToList(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SearchIconWiring(unittest.TestCase):
+    """The Windows search icon starts the channel chooser on All channels; Edit starts it on Quick picks."""
+    def test_the_icon_asks_for_channels_and_the_chooser_reads_it(self):
+        text = (Path(live.__file__)).read_text(encoding='utf-8')
+        self.assertIn("self.edit('channels')", text)
+        chooser = (Path(live.__file__).parent / 'live_edit.py').read_text(encoding='utf-8')
+        self.assertIn("args[:1] == ['channels']", chooser)
+
+
+class MenuWatchNow(unittest.TestCase):
+    def test_windows_menu_starts_with_watch_now_and_keeps_the_other_rows(self):
+        text = Path(live.__file__).read_text(encoding='utf-8')
+        self.assertIn("'label': 'Watch now'", text)
+        self.assertIn("if os.name == 'nt':        # Windows (design round 4): Watch now heads the menu", text)
+        self.assertIn("elif choice == first + 1:", text)

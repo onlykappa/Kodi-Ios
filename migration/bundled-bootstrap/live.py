@@ -23,6 +23,7 @@ BACK_KEYS = (9, 10, 92, 110)
 LONG = (101, 117)   # right click, context menu: a long press on the phone (iOS sends Back, 10, first; see favourites_page.onAction)
 ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
+SEARCH = 9004                  # Windows only: the search icon beside Edit opens the channel chooser on All channels (liveshell.py draws it)
 QUICK = 9506                   # Windows only: Quick switch, the last three channels (windows/ui/liveshell.py draws the list; the phone page has no such control)
 LISTS = ({lp.CONT, lp.FAVS, QUICK, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.CAT0, lp.CAT0 + 7)))
 STILL_MAX = 24     # most pictures fetched for one tab
@@ -659,12 +660,18 @@ def run(args):
             spec = {'heading': card['label'], 'sub': 'In Your channels' if fav else 'Live',
                     'rows': [{'label': 'Remove from Your channels' if fav else 'Add to Your channels', 'tint': 'FF3A3A3C', 'glyph': 'star.png', 'plain': True},
                              {'label': 'Hide this channel', 'danger': True, 'tint': 'FF4A2523', 'glyph': 'eye-slash.png'}]}
+            first = 0
+            if os.name == 'nt':        # Windows (design round 4): Watch now heads the menu
+                spec['rows'].insert(0, {'label': 'Watch now', 'tint': 'FF3A3A3C', 'glyph': 'play.png', 'plain': True})
+                first = 1
             choice = choice_sheet.choose(spec)
             channel = {'id': card['key'], 'url': card['url']}
-            if choice == 0:
+            if first and choice == 0:
+                self.watch_now(card)
+            elif choice == first:
                 lt.toggle(profile, 'fav', channel)
                 self.load()
-            elif choice == 1:
+            elif choice == first + 1:
                 lt.toggle(profile, 'hidden', channel)
                 self.load()
 
@@ -680,8 +687,8 @@ def run(args):
             lv.set_setting(profile, 'area', text.strip())
             self.load()
 
-        def edit(self):
-            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,live_edit)')
+        def edit(self, start=''):
+            xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,live_edit%s)' % (',' + start if start else ''))
             self.finish()
 
         def back(self):
@@ -710,6 +717,8 @@ def run(args):
             elif control == lp.REFRESH:
                 self.setProperty('sub', 'Updating…')
                 self.load()
+            elif control == SEARCH:
+                self.edit('channels')
             elif control == lp.EDIT or control == lp.CHOOSE:
                 self.edit()
             elif control == lp.RETRY:

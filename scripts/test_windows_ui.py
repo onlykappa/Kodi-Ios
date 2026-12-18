@@ -1758,6 +1758,15 @@ class LiveShell(unittest.TestCase):
             self.assertNotIn(word, text)
         self.assertIn('No channels yet', self.text)
 
+    def test_search_icon_sits_beside_edit_and_is_reachable_by_key(self):
+        icon = self.ctl(liveshell.SEARCH)
+        self.assertIsNotNone(icon)
+        self.assertEqual(icon.findtext('onleft'), str(liveshell.TABS))
+        self.assertEqual(icon.findtext('onright'), '9003')
+        self.assertEqual(self.ctl(9003).findtext('onleft'), str(liveshell.SEARCH))
+        self.assertEqual(self.ctl(liveshell.TABS).findtext('onright'), str(liveshell.SEARCH))
+        self.assertIn('icons/search.png', self.text)
+
     def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
         quick = self.ctl(liveshell.QUICK)
         self.assertIsNotNone(quick)
@@ -1771,7 +1780,7 @@ class LiveShell(unittest.TestCase):
         for ident in (9001, 9003, 9210, 9300):
             self.assertIsNotNone(self.ctl(ident), ident)
         self.assertEqual(self.ctl(9210).findtext('onup'), str(liveshell.NAV_LIVE))
-        self.assertEqual(self.ctl(9003).findtext('onleft'), '9210')
+        self.assertEqual(self.ctl(9003).findtext('onleft'), str(liveshell.SEARCH))
 
     def test_the_back_arrow_is_invisible_but_still_a_target_and_edit_sits_on_the_tab_row(self):
         back = self.ctl(9001)
@@ -1781,7 +1790,7 @@ class LiveShell(unittest.TestCase):
         edit = next(h for h in self.root.iter() if self.ctl(9003) in list(h))
         self.assertEqual((edit.findtext('left'), edit.findtext('top')), (str(1920 - 72 - 250), '221'))
         self.assertEqual(self.ctl(9210).findtext('width'), str(1920 - 144 - 250 - 24))
-        self.assertFalse([c for c in edit.findall('control') if c.get('type') == 'image'])       # Edit is a plain blue word
+        self.assertFalse([c for c in edit.findall('control') if c.get('type') == 'image' and 'search.png' not in (c.findtext('texture') or '')])       # Edit is a plain blue word (the search icon beside it is the one picture)
         word = next(c for c in edit.findall('control') if c.get('type') == 'label')
         self.assertEqual((word.findtext('label'), word.findtext('align')), ('Edit', 'right'))
 
