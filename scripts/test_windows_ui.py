@@ -19,7 +19,7 @@ spec.loader.exec_module(column)
 spec = importlib.util.spec_from_file_location('windows_title', ROOT / 'migration/windows/ui/title.py')
 title = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(title)
-for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage', 'playontv', 'customise'):
+for _name in ('watch', 'show', 'quality', 'sheets', 'contextmenu', 'startup', 'status', 'grid', 'settings', 'headers', 'sports', 'wide', 'tabbar', 'hubs', 'header', 'favourites', 'livetabs', 'liveedit', 'liveshell', 'player', 'onboarding', 'signin', 'accountspage', 'profilespage', 'fullwidth', 'exitcard', 'settingscat', 'providerspage', 'playontv', 'customise'):
     _spec = importlib.util.spec_from_file_location('windows_' + _name, ROOT / ('migration/windows/ui/%s.py' % _name))
     globals()[_name] = importlib.util.module_from_spec(_spec)
     _spec.loader.exec_module(globals()[_name])
@@ -1717,6 +1717,55 @@ class LiveTabs(unittest.TestCase):
             target.write_text(self.page, encoding='utf-8')
             self.assertEqual(livetabs.install(folder), ['IOSLive.xml'])
             self.assertEqual(livetabs.install(folder), [])
+
+
+class LiveShell(unittest.TestCase):
+    """Stage 1 of the Windows Live tab: the Home top bar on the Live page, the page's own controls kept."""
+    def setUp(self):
+        import sys
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import live_page, portrait
+        self.page = next(v for k, v in live_page.files(portrait).items() if k.endswith('IOSLive.xml')).decode('utf-8')
+        self.text = liveshell.place(livetabs.place(self.page))
+        self.root = ET.fromstring(self.text)
+
+    def ctl(self, ident):
+        return next((c for c in self.root.iter('control') if c.get('id') == str(ident)), None)
+
+    def test_the_six_pills_are_there_and_live_is_the_marked_one(self):
+        ids = [self.ctl(9301 + n) for n in range(6)]
+        self.assertTrue(all(i is not None for i in ids))
+        live = self.ctl(liveshell.NAV_LIVE)
+        self.assertEqual(live.findtext('onclick'), 'noop')
+        self.assertEqual(self.ctl(9301).findtext('onclick'), 'ClearProperty(Portrait.Tab,home)')
+        self.assertTrue(all(i.findtext('ondown') == '9210' for i in ids))
+
+    def test_the_pages_own_controls_and_ids_are_kept(self):
+        for ident in (9001, 9003, 9210, 9300):
+            self.assertIsNotNone(self.ctl(ident), ident)
+        self.assertEqual(self.ctl(9210).findtext('onup'), str(liveshell.NAV_LIVE))
+        self.assertEqual(self.ctl(9003).findtext('onleft'), '9210')
+
+    def test_the_back_arrow_is_invisible_but_still_a_target_and_edit_sits_on_the_tab_row(self):
+        back = self.ctl(9001)
+        self.assertEqual(back.findtext('texturefocus'), '')
+        holder = next(h for h in self.root.iter() if back in list(h))
+        self.assertFalse([c for c in holder.findall('control') if c.get('type') == 'image'])
+        edit = next(h for h in self.root.iter() if self.ctl(9003) in list(h))
+        self.assertEqual((edit.findtext('left'), edit.findtext('top')), (str(1920 - 72 - 250), '221'))
+        self.assertEqual(self.ctl(9210).findtext('width'), str(1920 - 144 - 250 - 24))
+
+    def test_installing_twice_changes_nothing_and_needs_the_edit_pill_first(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            target = Path(folder) / '1080i' / 'IOSLive.xml'
+            target.parent.mkdir()
+            target.write_text(self.page, encoding='utf-8')
+            with self.assertRaises(ValueError):
+                liveshell.install(folder)
+            livetabs.install(folder)
+            self.assertEqual(liveshell.install(folder), ['IOSLive.xml'])
+            self.assertEqual(liveshell.install(folder), [])
 
 
 class HomeRowsNavigate(unittest.TestCase):
