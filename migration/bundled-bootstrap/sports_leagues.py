@@ -136,6 +136,8 @@ def open_league(code, log):
     xbmc.executebuiltin('RunScript(service.kodi.ios.bootstrap,sports_league,%s)'%code)
 
 
+DESK_RELOAD_EVERY=60   # Windows: seconds between real data reloads while the Leagues page is open
+
 def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
     import xbmc
     import xbmcgui
@@ -167,7 +169,11 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
             def tick():
                 monitor=xbmc.Monitor()
                 last=clock()
+                reloaded=clock()
                 while not page_wait.idle(self.stop,monitor,1):
+                    if os.name=='nt' and clock()-reloaded>=DESK_RELOAD_EVERY:   # Windows: the data itself is re-read every minute while the page is open, so "N live" and the next-game lines do not go stale (PC test 2026-12-17: "Updated 9 min ago" at 17:01)
+                        reloaded=clock()
+                        self.refresh()
                     if clock()-last>=30:
                         with self.lock:
                             if self.stop.is_set():return
