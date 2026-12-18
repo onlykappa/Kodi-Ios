@@ -210,6 +210,25 @@ def on_now_rows(root, first=9510, count=7, k=ROW_K):
         _set(section, 'height', int(section.findtext('height')) - (old - round(old * k)))
 
 
+def wide_local_rows(root, first=9503, count=3, extra=1776 - 972):
+    """Local news rows across the whole wide page: the picture stays at the left, the words get the room, the chevron and the divider move to the far edge."""
+    for ident in range(first, first + count):
+        lst = _ctl(root, ident)
+        if lst is None:
+            continue
+        for layout in lst.findall('itemlayout') + lst.findall('focusedlayout'):
+            layout.set('width', str(int(layout.get('width')) + extra))
+            for node in layout.iter('control'):
+                left, width, height = (int(node.findtext(t) or 0) for t in ('left', 'width', 'height'))
+                if node.get('type') == 'image' and height <= 4 and width >= 900:
+                    _set(node, 'width', width + extra)               # the divider line
+                elif left >= 880:
+                    _set(node, 'left', left + extra)                  # the chevron
+                elif node.get('type') in ('label', 'textbox') and left > 200 and width > 400:
+                    _set(node, 'width', width + extra)               # the words
+        _set(lst, 'width', 1920 - 2 * M + 18)
+
+
 def place(page_xml, home_xml=None):
     """The shell on the page (livetabs.place first). `home_xml` is the generated portrait Home page the rings are copied from; without it only the pills are added."""
     if 'windows-live-shell' in page_xml:
@@ -262,6 +281,7 @@ def place(page_xml, home_xml=None):
     quick_switch(root)
     your_channels(root)
     on_now_rows(root)
+    wide_local_rows(root)
     nav = list(ET.fromstring('<g>%s</g>' % home.top_nav('live', TABS)))
     rings = header.rings(home_xml, TABS, home.NAV_BASE + len(home.p.ios_tabs.ALL) - 1) if home_xml else []
     for node in nav + rings:

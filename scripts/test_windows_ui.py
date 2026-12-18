@@ -1783,6 +1783,13 @@ class LiveShell(unittest.TestCase):
             if n < 5:
                 self.assertEqual(pill.findtext('onright'), str(9302 + n))
 
+    def test_local_rows_use_the_wide_page(self):
+        for ident in (9503, 9504, 9505):
+            layout = self.ctl(ident).find('itemlayout')
+            self.assertEqual(layout.get('width'), str(972 + 1776 - 972))
+            lefts = [int(c.findtext('left') or 0) for c in layout.iter('control')]
+            self.assertTrue(any(left > 1700 for left in lefts))          # the chevron is at the far edge
+
     def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
         quick = self.ctl(liveshell.QUICK)
         self.assertIsNotNone(quick)
