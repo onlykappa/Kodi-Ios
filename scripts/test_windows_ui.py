@@ -53,6 +53,20 @@ class DesktopHome(unittest.TestCase):
             for row in rows:
                 self.assertLessEqual(hero + gap + int(row.findtext('height')), room, column_.get('id'))
 
+    def test_movies_and_tv_columns_warm_up_transparent_after_home_loads(self):
+        """A column that is not shown is not processed, so its rows never fetched until the tab was opened. Home keeps both columns processed, drawn fully transparent, for a few seconds after it loads."""
+        x = ui.home_xml(True)
+        root = ET.fromstring(x)
+        for ident, tab in (('9010', 'movies'), ('9020', 'tv')):
+            column = next(n for n in root.iter('control') if n.get('id') == ident)
+            self.assertIn('Portrait.Warm', column.findtext('visible'))
+            fade = column.find('animation')
+            self.assertEqual((fade.get('effect'), fade.get('end')), ('fade', '0'))
+            self.assertIn('!String.IsEqual(Window(Home).Property(Portrait.Tab),%s)' % tab, fade.get('condition'))
+        home = next(n for n in root.iter('control') if n.get('id') == '9000')
+        self.assertNotIn('Portrait.Warm', home.findtext('visible'))
+        self.assertIn('AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),%s,silent)' % ui.WARM_TIME, x)
+
     def test_movies_and_tv_rows_stay_processed_while_their_tab_is_open(self):
         """Owner 2026-12-17: Movies and TV opened with no rows until Library and back. A row hidden for having no items is not processed, so the source
         that arrives after the tab opens was never fetched. While its tab is the open one, marked seen and inside its load window the row stays shown, so it fetches."""
@@ -896,7 +910,7 @@ class MouseWheelKeymap(unittest.TestCase):
             bar = str(9900 + offset)
             self.assertEqual(controls[str(ident)].findtext('pagecontrol'), bar)
             self.assertEqual(controls[bar].get('type'), 'scrollbar')
-            self.assertEqual(controls[bar].findtext('visible'), controls[str(ident)].findtext('visible'))
+            self.assertEqual(controls[bar].findtext('visible'), controls[str(ident)].findtext('visible').split(' | !String.IsEmpty(Window(Home).Property(Portrait.Warm))')[0])   # the bar shows with its column, not while the column only warms up
 
     def test_enter_in_the_search_box_moves_to_the_results(self):
         """Enter opened Kodi's "Enter value" popup (PC test 2026-12-11)."""

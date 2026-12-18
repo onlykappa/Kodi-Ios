@@ -57,11 +57,16 @@ class TabRows(unittest.TestCase):
 
 class Gate(unittest.TestCase):
     def test_hidden_tab_rows_have_no_source_until_seen(self):
+        """Seen alone gates them (owner 2026-12-17): Home marks both tabs seen as it loads, so the rows have a source before any tab is opened."""
         text = ('<variable name="Portrait_Cache_Row_movies_3"><value condition="Skin.HasSetting(Portrait.FirstCover)"></value></variable>'
                 '<variable name="Portrait_Cache_Row_home_1"><value condition="Skin.HasSetting(Portrait.FirstCover)"></value></variable>')
         out = home.lazy_tab_rows(text)
         self.assertIn('Portrait.Seen.movies', out)
         self.assertEqual(out.count('Portrait.Seen'), 1)   # the home row is left alone
+        self.assertNotIn('Portrait.Tab', out)             # not gated on the open tab: the rows load before it is opened
+        load = home.home_xml(True)
+        self.assertEqual(load.count('SetProperty(Portrait.Seen.'), 2 + load.count('onclick>SetProperty(Portrait.Seen.'))   # Home's onload marks both tabs
+        self.assertIn('!Window.Previous(fullscreenvideo)', load)   # but not when coming back from a stream
         self.assertEqual(home.lazy_tab_rows(out), out)
 
 

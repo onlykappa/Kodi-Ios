@@ -209,6 +209,28 @@ def seen(ident):
     return 'Integer.IsGreater(Container(%d).NumItems,0)' % ident
 
 
+# Home's own rows get their source when the window starts. The Movies and TV rows got theirs only after a tab click, and a hidden empty row is never fetched, so they were
+# empty on first open (owner 2026-12-17: "why doesn't it apply the logic for home rows"). Home now marks both tabs seen as it loads, so their rows have a source from the start,
+# unless the window is coming back from a stream (the stop refresh would then load every hidden row, owner 2026-12-15; tab_rows.py and the tab click mark them after that).
+SEEN_ON_LOAD = ''.join('<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">SetProperty(Portrait.Seen.%s,1,home)</onload>' % k
+                       for k in ('movies', 'tv'))
+SEEN_ON_LOAD += ('<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">SetProperty(Portrait.Warm,1,home)</onload>'
+                 '<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),%s,silent)</onload>' % '00:06')   # = WARM_TIME
+WARM_TIME = '00:06'        # (SEEN_ON_LOAD above uses the same literal) how long Home keeps the Movies and TV columns processed (drawn transparent) after it loads, so their rows fetch before a tab is opened
+
+
+def warm(key):
+    """A column that is not shown is not processed, so its rows never fetched (a row hiding itself is not the same as its column hiding). For WARM_TIME after Home loads the Movies and
+    TV columns count as shown, drawn fully transparent by unseen(), so every row fetches its saved listing before the tab is opened."""
+    return '' if key == 'home' else ' | !String.IsEmpty(Window(Home).Property(Portrait.Warm))'
+
+
+def unseen(key):
+    if key == 'home':
+        return ''
+    return '<animation effect="fade" start="100" end="0" time="0" condition="!String.IsEqual(Window(Home).Property(Portrait.Tab),%s)">Conditional</animation>' % key
+
+
 LOAD_WINDOW = '00:03'      # how long a tab's empty rows stay shown after its first open, so each can fetch its source
 
 
@@ -220,7 +242,7 @@ def wanted(key):
     if key not in ('movies', 'tv'):
         return ''
     return (' | [String.IsEqual(Window(Home).Property(Portrait.Tab),%s) + !String.IsEmpty(Window(Home).Property(Portrait.Seen.%s))'
-            ' + String.IsEmpty(Window(Home).Property(Portrait.Rows.%s))]' % (key, key, key))
+            ' + String.IsEmpty(Window(Home).Property(Portrait.Rows.%s))] | !String.IsEmpty(Window(Home).Property(Portrait.Warm))' % (key, key, key))
 
 
 def open_rows(key):
@@ -440,13 +462,13 @@ def home_xml(fixture=False, hubs=None, previews=None):
     for offset, (key, ident) in enumerate((('home', 9000), ('movies', 9010), ('tv', 9020))):
         bar = HUB_BAR + offset
         body += ('<control type="grouplist" id="%d"><left>0</left><top>120</top><width>1920</width><height>960</height><orientation>vertical</orientation>'
-                 '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s</control>'
-                 % (ident, bar, SHOWN[key], hub(key)))
+                 '<itemgap>20</itemgap><usecontrolcoords>true</usecontrolcoords><scrolltime>250</scrolltime><pagecontrol>%d</pagecontrol><visible>%s</visible>%s%s</control>'
+                 % (ident, bar, SHOWN[key] + warm(key), unseen(key), hub(key)))
         body += scrollbar(bar, 130, 940, SHOWN[key])
     body += p.image(0, 0, 1920, 120, p.MEDIA + 'white.png', p.BG) + header
     # The hero's Play button (4001) is hidden until the hero list has loaded, so Kodi could not focus it at open ("Control 4001 in window 10000 ... can't", three times in the PC log
     # 2026-12-12) and nothing had focus: clicks and keys on the tabs were then ignored after returning to Home. The Home tab is always there; Down reaches the hero.
-    return '<window><defaultcontrol>101</defaultcontrol><controls>' + body + '</controls></window>'
+    return '<window><defaultcontrol>101</defaultcontrol>' + SEEN_ON_LOAD + '<controls>' + body + '</controls></window>'
 
 
 NAV_BASE = 9301          # tab buttons of the top bar on other pages (Library, Search): 9301 + the tab's place in the shared tab list
@@ -500,7 +522,7 @@ def lazy_tab_rows(text):
     no source (an empty first value, as the first-run cover does) until the tab has been opened once in this session (Portrait.Seen.<tab>, set by the tab's pill)."""
     def first(match):
         tab = match.group(2)
-        gate = '!String.IsEqual(Window(Home).Property(Portrait.Tab),%s) + String.IsEmpty(Window(Home).Property(Portrait.Seen.%s))' % (tab, tab)
+        gate = 'String.IsEmpty(Window(Home).Property(Portrait.Seen.%s))' % tab
         return '%s<value condition="%s"></value>' % (match.group(1), gate)
     return LAZY.sub(first, text)
 
