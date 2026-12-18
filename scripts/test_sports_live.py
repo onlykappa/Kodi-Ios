@@ -2,6 +2,7 @@
 import calendar
 import copy
 import importlib.util
+import os
 import re
 import sys
 import unittest
@@ -95,9 +96,14 @@ class Grouping(unittest.TestCase):
     def test_one_card_per_league_in_the_providers_order(self):
         games = [self.game('NBA', 1, start=300), self.game('NFL', 1, start=100), self.game('NBA', 2, start=200)]
         p, _ = props(games, 'All')
-        self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NBA-1', 'NBA-2', 'NFL-1'])   # the league of the first game leads; the order inside a league is kept
-        self.assertEqual([p['g.%d.pos' % n] for n in (1, 2, 3)], ['first', 'last', 'only'])
-        self.assertEqual((p['g.1.gn'], p['g.1.gc'], p['g.2.gn'], p['g.3.gn'], p['g.3.gc']), ('NBA', '2 games', '', 'NFL', '1 game'))
+        if os.name == 'nt':   # Windows (02e28c83): leagues by earliest start, games by start then id
+            self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NFL-1', 'NBA-2', 'NBA-1'])
+            self.assertEqual([p['g.%d.pos' % n] for n in (1, 2, 3)], ['only', 'first', 'last'])
+            self.assertEqual((p['g.1.gn'], p['g.1.gc'], p['g.2.gn'], p['g.2.gc'], p['g.3.gn']), ('NFL', '1 game', 'NBA', '2 games', ''))
+        else:
+            self.assertEqual([p['g.%d.id' % n] for n in (1, 2, 3)], ['NBA-1', 'NBA-2', 'NFL-1'])   # the league of the first game leads; the order inside a league is kept
+            self.assertEqual([p['g.%d.pos' % n] for n in (1, 2, 3)], ['first', 'last', 'only'])
+            self.assertEqual((p['g.1.gn'], p['g.1.gc'], p['g.2.gn'], p['g.3.gn'], p['g.3.gc']), ('NBA', '2 games', '', 'NFL', '1 game'))
         p, _ = props(games[:1], 'All'); self.assertEqual(p['g.1.pos'], 'only')
 
     def test_progress_and_three_digit_scores(self):
