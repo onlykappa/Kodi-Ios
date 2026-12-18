@@ -67,3 +67,22 @@ class Measure(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class Wiring(unittest.TestCase):
+    def test_the_service_entry_point_starts_without_a_name_error(self):
+        """run() once ended in NameError (parallel undefined) and the prefetch silently never started."""
+        import types
+        from unittest import mock
+        logs = []
+        xbmc, xbmcgui, xbmcvfs = mock.MagicMock(), mock.MagicMock(), mock.MagicMock()
+        xbmcvfs.translatePath.side_effect = lambda p: str(ROOT / 'scripts')
+        monitor = mock.Mock()
+        monitor.waitForAbort.return_value = True
+        fakes = {'xbmc': xbmc, 'xbmcgui': xbmcgui, 'xbmcvfs': xbmcvfs, 'xbmcaddon': mock.MagicMock()}
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap'))
+        with mock.patch.dict(sys.modules, fakes):
+            import sports_prefetch
+            sports_prefetch.run(xbmc, xbmcgui, monitor, ROOT / 'migration' / 'x', logs.append)
+        self.assertTrue(any('started' in line for line in logs), logs)
+        self.assertFalse(any('not started' in line for line in logs), logs)

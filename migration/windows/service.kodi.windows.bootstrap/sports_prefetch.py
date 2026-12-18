@@ -80,6 +80,7 @@ def run(xbmc, xbmcgui, monitor, root, log):
         import xbmcvfs
         measurer = sports_measure.Measurer(xbmc, xbmcgui, xbmcvfs, sports_provider.get, busy, lambda text: log('Kodi Windows ' + text))
         shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not sports_presence.is_open(home), after=measurer.submit, priority=focused_game)
+        parallel = parallel_searches(xbmc, log)
         for number in range(1, parallel):      # the extra loops start a few seconds apart so each finds a different game
             threading.Thread(target=sports_sources_prefetch.watch, name='kodi-windows-sports-prefetch-%d' % (number + 1), daemon=True,
                              args=(sports_provider.get, busy, monitor.waitForAbort, lambda text: log('Kodi Windows sports ' + text)),
