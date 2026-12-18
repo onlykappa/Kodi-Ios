@@ -2828,16 +2828,51 @@ class CustomisePages(unittest.TestCase):
             ids = {c.get('id') for c in root.iter('control') if c.get('id')}
             rows = customise.sp.flat(kind)
             self.assertTrue(rows)
-            for n in range(len(rows)):
-                self.assertIn(str(customise.FIRST + n), ids)
-            for tag in ('onup', 'ondown'):
+            for n, row in enumerate(rows):
+                if row['kind'] != 'fixed':                        # 'Always on' tabs have nothing to press
+                    self.assertIn(str(customise.FIRST + n), ids)
+            for tag in ('onup', 'ondown', 'onleft', 'onright'):
                 for node in root.iter(tag):
                     self.assertIn(node.text, ids)
+            self.assertIn(root.findtext('defaultcontrol'), ids)
 
     def test_the_rows_are_the_phones_own_switches(self):
         texts = [s['text'] for s in customise.sp.flat('streaming')]
         self.assertIn('Auto select quality', texts)
-        self.assertEqual([s['text'] for s in customise.sp.flat('tabs')], ['Movies', 'Live', 'TV Shows', 'Home Rows', 'Movies Rows', 'TV Shows Rows'])
+        tabs = customise.sp.flat('tabs')
+        self.assertEqual([s['text'] for s in tabs], ['Home', 'Movies', 'Live', 'TV Shows', 'Library', 'Search', 'Home Rows', 'Movies Rows', 'TV Shows Rows'])
+        self.assertEqual([s['text'] for s in tabs if s['kind'] == 'fixed'], ['Home', 'Library', 'Search'])
+        self.assertEqual({s['value'] for s in tabs if s['kind'] == 'fixed'}, {'Always on'})
+
+    def test_customisation_and_streaming_are_two_column_pages_that_fit(self):
+        for kind in customise.sp.TWO:
+            root = ET.fromstring(customise.window(kind).split('\n', 2)[2])
+            self.assertEqual(root.find('controls').find('control').findtext('width'), '1920')   # a full page, not a centred sheet
+            (lx, left), (rx, right) = customise.columns(kind)
+            self.assertEqual((lx, rx), (customise.M, customise.M + customise.COL_W + customise.COL_GAP))
+            self.assertEqual(rx + customise.COL_W, 1920 - customise.M)                          # margin to margin
+            self.assertTrue(left and right)
+            self.assertLessEqual(customise.layout(kind)[1], 1080)
+        (_, left), (_, right) = customise.columns('custom')
+        self.assertEqual([c for c, _ in left], ['Tab Bar', 'Rows'])
+        self.assertEqual([c for c, _ in right], ['Pages', 'More'])
+
+    def test_two_column_keys_go_across_and_back_is_above(self):
+        root = ET.fromstring(customise.window('custom').split('\n', 2)[2])
+        node = lambda n: next(c for c in root.iter('control') if c.get('id') == str(customise.FIRST + n))
+        rows = customise.sp.flat('custom')
+        movies = [r['text'] for r in rows].index('Movies')
+        self.assertEqual(root.findtext('defaultcontrol'), str(customise.FIRST + movies))   # Home is 'Always on': focus starts on Movies
+        self.assertEqual(node(movies).findtext('onup'), str(customise.CLOSE))
+        self.assertTrue(node(movies).findtext('onright'))
+        video = [r['text'] for r in rows].index('Video controls')
+        self.assertEqual(node(video).findtext('onleft'), str(customise.FIRST + movies))
+        library = [r['text'] for r in rows].index('Library')
+        self.assertFalse([c for c in root.iter('control') if c.get('id') == str(customise.FIRST + library)])
+
+    def test_the_tab_bar_note_is_the_phones(self):
+        self.assertIn('Home, Library and Search are always there', customise.sp.notes('custom')['Tab Bar'])
+        self.assertIn('Home, Library and Search are always there', customise.window('custom'))
 
     def test_inverted_settings_show_on_while_the_skin_setting_is_off(self):
         sw = {'setting': 'Stream.NoSeasonKeep', 'inverted': True}
@@ -2859,7 +2894,7 @@ class CustomisePages(unittest.TestCase):
 
     def test_the_customisation_list_is_the_phones(self):
         rows = [r['text'] for r in customise.sp.flat('custom')]
-        self.assertEqual(rows, ['Tabs', 'Video controls', 'Info page', 'View types', 'Poster badges', 'Skin settings', 'TMDb Helper'])
+        self.assertEqual(rows, [r['text'] for r in customise.sp.flat('tabs')] + ['Video controls', 'Info page', 'View types', 'Poster badges', 'Skin settings', 'TMDb Helper'])
         for kind in ('tabs', 'controls', 'views'):
             self.assertTrue(customise.sp.flat(kind), kind)
 

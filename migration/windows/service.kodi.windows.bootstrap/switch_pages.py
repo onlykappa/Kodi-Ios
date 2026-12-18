@@ -14,6 +14,7 @@ FIRST_ROW = 9920
 CLOSE = 9900
 PAGES = {'custom': ('Customisation', 'IOSWinCustom.xml'), 'tabs': ('Tabs', 'IOSWinTabs.xml'), 'streaming': ('Streaming', 'IOSWinStreaming.xml'), 'badges': ('Poster badges', 'IOSWinBadges.xml'),
          'info': ('Info page', 'IOSWinInfo.xml'), 'controls': ('Video controls', 'IOSWinControls.xml'), 'views': ('View types', 'IOSWinViews.xml')}
+TWO = {'custom': 2, 'streaming': 2}     # full two-column pages: how many groups go in the left column (owner 2026-12-18, the README's Customise board); the others stay sheets
 HUB = [('Home screen', [('Tabs', 'tabs')]), ('Pages', [('Video controls', 'controls'), ('Info page', 'info'), ('View types', 'views'), ('Poster badges', 'badges')]),
        ('More', [('Skin settings', 'RunScript(service.kodi.ios.bootstrap,skin_settings_page)'), ('TMDb Helper', 'Addon.OpenSettings(plugin.video.themoviedb.helper)')])]
 
@@ -27,7 +28,9 @@ def groups(kind, lib=None):
     if lib and lib not in sys.path:
         sys.path.insert(0, lib)
     if kind == 'custom':
-        return [(caption, [{'kind': 'open', 'text': text, 'target': target} for text, target in rows]) for caption, rows in HUB]
+        # The two-column page shows the phone's Tabs page itself on the left (Tab Bar and Rows), then the rest of the hub on the right.
+        hub = [(caption, [{'kind': 'open', 'text': text, 'target': target} for text, target in rows]) for caption, rows in HUB if caption != 'Home screen']
+        return groups('tabs', lib) + hub
     import settings_page as sp
     source = {'tabs': sp.tab_page(True), 'streaming': sp.STREAM, 'badges': sp.BADGES, 'info': sp.INFO, 'controls': sp.OSD, 'views': sp.VIEWS}[kind]
     out = []
@@ -40,9 +43,24 @@ def groups(kind, lib=None):
                 made.append({'kind': 'radio', 'text': row[1][1], 'actions': _builtins(row[1][2]), 'cond': row[2]})
             elif row[0] == 'value' and _builtins(row[1][2]):
                 made.append({'kind': 'action', 'text': row[1][1], 'actions': _builtins(row[1][2]), 'value': row[1][5]})
+            elif row[0] == 'value' and row[1][5] and '$' not in str(row[1][5]):
+                made.append({'kind': 'fixed', 'text': row[1][1], 'value': row[1][5]})     # the phone's 'Always on' tabs: shown, nothing to click
         if made:
             out.append((caption, made))
     return out
+
+
+def notes(kind, lib=None):
+    """{caption: the phone's grey line under that group} (settings_page lists), for the two-column pages."""
+    if kind == 'custom':
+        return notes('tabs', lib)
+    if kind not in ('tabs', 'streaming', 'badges', 'info', 'controls', 'views'):
+        return {}
+    if lib and lib not in sys.path:
+        sys.path.insert(0, lib)
+    import settings_page as sp
+    source = {'tabs': sp.tab_page(True), 'streaming': sp.STREAM, 'badges': sp.BADGES, 'info': sp.INFO, 'controls': sp.OSD, 'views': sp.VIEWS}[kind]
+    return {caption: note for caption, _, note in source if note}
 
 
 def flat(kind, lib=None):
@@ -79,7 +97,7 @@ def show(kind):
     class Sheet(xbmcgui.WindowXMLDialog):
         def onInit(self):
             self.draw()
-            self.setFocusId(FIRST_ROW)
+            self.setFocusId(FIRST_ROW + next(n for n, r in enumerate(rows) if r['kind'] != 'fixed'))   # an 'Always on' row has no button
 
         def draw(self):
             for n, row in enumerate(rows):
