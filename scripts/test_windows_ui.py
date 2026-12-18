@@ -1016,6 +1016,8 @@ class LibraryAndSearchHubs(unittest.TestCase):
         text = ET.tostring(root, encoding='unicode')
         self.assertIn('YOUR LIBRARY', text)
         self.assertIn('WATCH LIVE', text)
+        order = [n.get('id') for n in root.iter('control') if n.get('type') == 'list']
+        self.assertLess(order.index('5001'), order.index('5000'))                            # Watch live is drawn first: with 5000 first the mouse never moved the Your library highlight (owner 2026-12-17)
 
     def test_library_and_search_have_the_tab_pill_to_go_back_to_home_movies_tv(self):
         """Owner 2026-12-11: the pill of tabs belongs on these pages too. Each tab opens its page; the current page's does nothing."""

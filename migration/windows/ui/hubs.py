@@ -161,6 +161,7 @@ def library_xml(portrait, home=None):
     every = {item.findtext('label'): item for item in content.findall('item')}
     body = [ET.fromstring(_text(M, 56, 700, 64, 'Library', 'wd_s_title', 'FFFFFFFF'))] + ([gear] if gear is not None else rings)
     top = 150
+    lists = []
     for index, (heading, ident, labels) in enumerate(SECTIONS):
         items = ''.join(ET.tostring(every[name], encoding='unicode') for name in labels if name in every)
         count = len(labels)
@@ -181,12 +182,13 @@ def library_xml(portrait, home=None):
         body.append(ET.fromstring(card))
         up = '9305' if index == 0 else '5000'
         down = '5001' if index == 0 else '9200'
-        body.append(ET.fromstring(
+        lists.append(ET.fromstring(
             '<control type="list" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation><onup>%s</onup><ondown>%s</ondown>%s'
             '<itemlayout width="%d" height="%d">%s</itemlayout><focusedlayout width="%d" height="%d">%s</focusedlayout><content>%s</content></control>'
             % (ident, M, card_top, W - 2 * M, card_h, up, down, slide, W - 2 * M, LIBRARY_ROW, _library_row(ident, False), W - 2 * M, LIBRARY_ROW,
                _library_row(ident, True), items)))
         top = card_top + card_h + 36
+    body.extend(reversed(lists))     # Watch live (5001) before Your library (5000): with 5000 first the mouse never moved its highlight off the first row (owner photo 2026-12-17; reordered on screen, hover then followed the pointer on every row)
     focus_later(root, 'KodiLibFocus', 5000)
     return _page(root, body + _nav('library', 5000), bar)
 
