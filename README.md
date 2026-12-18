@@ -16,44 +16,47 @@ A customized Kodi 21.3 with its own skin for each screen: a portrait, touch-firs
 ![Status](https://img.shields.io/badge/status-beta-bf8700)
 ![Windows](https://img.shields.io/badge/Windows-test_builds-bf8700)
 
-[**Download**](https://github.com/onlykappa/Kodi-Reimagined/releases) · [iPhone](#-iphone) · [Windows](#-windows) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
+[**Download**](https://github.com/onlykappa/Kodi-Reimagined/releases) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
 
 <table>
 <tr>
-<td align="center" width="50%"><h3>📱 iPhone</h3><sub>Portrait. Touch first. Native tab bar.</sub></td>
-<td align="center" width="50%"><h3>🖥️ Windows</h3><sub>Wide. Mouse and keyboard. Test builds.</sub></td>
+<th width="26%">📱 iPhone</th>
+<th width="74%">🖥️ Windows</th>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/live.png" width="210" alt="iPhone Live TV"><br><sub><b>Live TV</b></sub></td>
+<td align="center"><img src="docs/images/win/live-for-you.png" width="640" alt="Windows Live TV"><br><sub><b>Live TV</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/sports.png" width="210" alt="iPhone Sports"><br><sub><b>Sports</b></sub></td>
+<td align="center"><img src="docs/images/win/sports-live-now.png" width="640" alt="Windows Sports, Live Now"><br><sub><b>Sports: Live Now</b></sub></td>
+</tr>
+<tr>
+<td align="center"><img src="docs/images/settings.png" width="210" alt="iPhone Settings"><br><sub><b>Settings</b></sub></td>
+<td align="center"><img src="docs/images/win/settings-windows.png" width="640" alt="Windows Settings"><br><sub><b>Settings</b></sub></td>
 </tr>
 </table>
 
-### 📱 iPhone
+<sub>Design boards with made-up titles, not device screenshots. Windows boards: [docs/design/windows](docs/design/windows).</sub>
+
+**More on iPhone:** Home and Library.
 
 <table>
 <tr>
-<td align="center" width="25%"><img src="docs/images/home.png" width="190" alt="iPhone Home"><br><sub><b>Home</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/live.png" width="190" alt="iPhone Live TV"><br><sub><b>Live TV</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/sports.png" width="190" alt="iPhone Sports"><br><sub><b>Sports</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/library.png" width="190" alt="iPhone Library"><br><sub><b>Library</b></sub></td>
+<td align="center" width="50%"><img src="docs/images/home.png" width="210" alt="iPhone Home"><br><sub><b>Home</b></sub></td>
+<td align="center" width="50%"><img src="docs/images/library.png" width="210" alt="iPhone Library"><br><sub><b>Library status</b></sub></td>
 </tr>
 </table>
 
-<sub>iPhone: the project's approved design mockups, not device screenshots.</sub>
-
-### 🖥️ Windows
+**More on Windows:** the movie page, the show page and a sports game page.
 
 <table>
 <tr>
-<td align="center" width="33%"><img src="docs/images/win/live-for-you.png" width="380" alt="Windows Live TV"><br><sub><b>Live TV</b></sub></td>
-<td align="center" width="33%"><img src="docs/images/win/sports-live-now.png" width="380" alt="Windows Sports, Live Now"><br><sub><b>Sports: Live Now</b></sub></td>
-<td align="center" width="33%"><img src="docs/images/win/sports-game.png" width="380" alt="Windows Sports game page"><br><sub><b>Sports: game page</b></sub></td>
-</tr>
-<tr>
-<td align="center" width="33%"><img src="docs/images/win/movie-details.png" width="380" alt="Windows movie page"><br><sub><b>Movie page</b></sub></td>
-<td align="center" width="33%"><img src="docs/images/win/show-page.png" width="380" alt="Windows show page"><br><sub><b>Show page</b></sub></td>
-<td align="center" width="33%"><img src="docs/images/win/settings-windows.png" width="380" alt="Windows Settings"><br><sub><b>Settings</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/movie-details.png" width="360" alt="Windows movie page"><br><sub><b>Movie page</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/show-page.png" width="360" alt="Windows show page"><br><sub><b>Show page</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/sports-game.png" width="360" alt="Windows sports game page"><br><sub><b>Sports game page</b></sub></td>
 </tr>
 </table>
-
-<sub>Windows: rendered from the approved design boards in [docs/design/windows](docs/design/windows), with made-up titles. Not PC screenshots.</sub>
 
 </div>
 
