@@ -305,6 +305,8 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
                          name='kodi-windows-tab-pictures', daemon=True).start()   # and their pictures go in the picture cache once Home is quiet (fresh profile: no slow first Movies / TV page)
         import pvr_guard
         threading.Thread(target=pvr_guard.run, args=(xbmc, monitor, log), name='kodi-windows-pvr-guard', daemon=True).start()   # F: no stock PVR box
+        import sports_answer
+        threading.Thread(target=sports_answer.run, args=(xbmc, xbmcgui, monitor, root, log), name='kodi-windows-sports-answer', daemon=True).start()   # the Sports pages' ESPN answer is saved within the first minute
         import sports_prefetch
         threading.Thread(target=sports_prefetch.run, args=(xbmc, xbmcgui, monitor, root, log), name='kodi-windows-sports-prefetch', daemon=True).start()   # live games' sources are found before the page is opened
         import airplay_prewarm
