@@ -49,8 +49,9 @@ def grp(height, body, cond='true', width=None):
 def button(ident, x, y, w, h, label, primary=True, cond='', glyph='', extra=''):
     """A desktop capsule: white with black text (primary) or frosted with white text; a faint ring while focused. The label is centred; the glyph, if any, sits before it."""
     tex, tint, ink = ('pill_96.png', p.WHITE, 'FF000000') if primary else ('pill_96.png', '2EEBEBF5', p.WHITE)
-    body = p.image(0, 0, w, h, p.MEDIA + tex, tint, border=48)
-    body += p.image(-3, -3, w + 6, h + 6, p.MEDIA + 'pill_96.png', '66FFFFFF', '<visible>Control.HasFocus(%d)</visible>' % ident, border=48)
+    fit = min(48, h // 2)   # a border over half the height (pill_96 at 76 px) leaves a negative middle and draws a band through the label
+    body = p.image(0, 0, w, h, p.MEDIA + tex, tint, border=fit)
+    body += p.image(-3, -3, w + 6, h + 6, p.MEDIA + 'pill_96.png', '66FFFFFF', '<visible>Control.HasFocus(%d)</visible>' % ident, border=min(48, (h + 6) // 2))
     body += u.text(p, 0, 0, w, h, label, 'wd_button', ink, 'center')
     if glyph:
         body += p.icon(w // 2 - 130, (h - 36) // 2, 36, glyph, ink)

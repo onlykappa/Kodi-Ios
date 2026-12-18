@@ -22,6 +22,13 @@ class Game(unittest.TestCase):
         cls.root = ET.fromstring(cls.text.split('\n', 1)[1])
         cls.ids = [c.get('id') for c in cls.root.iter('control') if c.get('id')]
 
+    def test_no_pill_border_is_taller_than_half_its_shape(self):
+        # pill_96 at 76 px with border 48 drew a band through the Show all label
+        for image in self.root.iter('control'):
+            texture = image.find('texture')
+            if texture is not None and 'pill_96' in (texture.text or '') and texture.get('border'):
+                self.assertLessEqual(int(texture.get('border')) * 2, int(image.findtext('height')), ET.tostring(image, encoding='unicode')[:200])
+
     def test_ids_are_unique_and_the_shared_ones_are_all_there(self):
         self.assertEqual(len(self.ids), len(set(self.ids)))
         shared = [page.BACK, page.REFRESH, page.RETRY, page.SEARCH_RETRY, page.AUTO, page.REMIND, page.REMIND_ON, page.AUTO_SLOW, page.MORE, page.LIST]
