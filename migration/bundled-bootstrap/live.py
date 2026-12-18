@@ -46,7 +46,7 @@ def items(cards, xbmcgui):
         item = xbmcgui.ListItem(c.get('label', ''), sub_line(c))
         logo = live_logos.local(c.get('logo', ''))   # a saved file when there is one (Kodi's own fetch of a remote picture times out on a busy link)
         item.setArt({'thumb': logo, 'icon': logo, 'fanart': c.get('frame', '')})
-        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver'):
+        for key in ('tint', 'initials', 'bar', 'fav', 'times', 'url', 'key', 'plot', 'poster', 'meta', 'next', 'next_at', 'kind', 'cat', 'ver', 'num', 'when'):
             item.setProperty(key, str(c.get(key, '')))
         item.setProperty('header', '1' if c.get('kind') == 'header' else '')
         item.setProperty('alts', '\n'.join(c.get('alts') or []))
@@ -488,8 +488,11 @@ def run(args):
             recent = (data.get('recent') or []) if os.name == 'nt' else []
             props['sec.quick'] = '1' if recent else ''
             self.fill(QUICK, recent)
-            favs = data['favs'][:4]
-            props['sec.favs'] = '1' if favs else ''
+            favs = data['favs'][:7 if os.name == 'nt' else 4]
+            if os.name == 'nt':     # Windows: numbered tiles that say Live or the time; the section stays with a plain line when no channel is chosen yet
+                favs = [dict(c, num=str(n + 1), when='Live' if c.get('bar') != '' and c.get('bar') is not None else (c.get('next_at') or 'Live')) for n, c in enumerate(favs)]
+            props['sec.favs'] = '1' if (favs or os.name == 'nt') else ''
+            props['favs.empty'] = '1' if (os.name == 'nt' and not favs) else ''
             props['favs.title'] = 'Your channels'
             self.fill(lp.FAVS, favs)
             area = data['area']

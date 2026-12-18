@@ -125,6 +125,45 @@ def quick_switch(root, ident=QUICK):
     card.append(ET.fromstring('<onright>%d</onright>' % ident))
 
 
+TILE_W, TILE_H, TILE = 243, 322, 222           # Your channels: one square tile per channel (design round 4), the name and "Live" or the time under it
+
+
+def _tile(focused):
+    pic = 'special://skin/extras/portrait/round_s.png'
+    ring = ('<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="40" colordiffuse="%s">%s</texture></control>'
+            % (TILE, TILE, 'FF2C2C2E' if focused else 'FF1C1C1E', pic))
+    logo = ('<control type="image"><left>41</left><top>34</top><width>140</width><height>140</height><aspectratio>keep</aspectratio><texture>$INFO[ListItem.Art(thumb)]</texture>'
+            '<visible>!String.IsEmpty(ListItem.Art(thumb))</visible></control>')
+    initials = ('<control type="label"><left>0</left><top>0</top><width>%d</width><height>%d</height><align>center</align><aligny>center</aligny><font>wd_s_title</font>'
+                '<textcolor>FFFFFFFF</textcolor><label>$INFO[ListItem.Property(initials)]</label><visible>String.IsEmpty(ListItem.Art(thumb))</visible></control>' % (TILE, TILE))
+    number = ('<control type="label"><left>0</left><top>10</top><width>%d</width><height>36</height><align>right</align><font>wd_caption</font><textcolor>99EBEBF5</textcolor>'
+              '<label>$INFO[ListItem.Property(num)]</label></control>' % (TILE - 18))
+    dot = ('<control type="image"><left>%d</left><top>%d</top><width>16</width><height>16</height><texture colordiffuse="FFFF453A">special://skin/extras/portrait/dot.png</texture>'
+           '<visible>!String.IsEmpty(ListItem.Property(bar))</visible></control>' % (TILE // 2 - 8, TILE - 30))
+    name = ('<control type="label"><left>0</left><top>%d</top><width>%d</width><height>40</height><font>wd_button</font><textcolor>FFFFFFFF</textcolor>'
+            '<label>$INFO[ListItem.Label]</label></control>' % (TILE + 8, TILE))
+    when = ('<control type="label"><left>0</left><top>%d</top><width>%d</width><height>34</height><font>wd_caption</font><textcolor>99EBEBF5</textcolor>'
+            '<label>$INFO[ListItem.Property(when)]</label></control>' % (TILE + 50, TILE))
+    return ring + logo + initials + number + dot + name + when
+
+
+def your_channels(root, ident=9502):
+    """Your channels as square tiles with the channel's number, its logo, its name and "Live" or the time it is on next. No provider words anywhere."""
+    lst = _ctl(root, ident)
+    if lst is None:
+        return
+    for layout in lst.findall('itemlayout') + lst.findall('focusedlayout'):
+        for child in list(layout):
+            layout.remove(child)
+        body = ET.fromstring('<g>%s</g>' % _tile(layout.tag == 'focusedlayout'))
+        for node in body:
+            layout.append(node)
+    section = _parent(root, lst)
+    note = ET.fromstring('<control type="label"><left>%d</left><top>118</top><width>1400</width><height>60</height><font>wd_button</font><textcolor>99EBEBF5</textcolor>'
+                         '<label>No channels yet. Choose channels with Edit.</label><visible>!String.IsEmpty(Window().Property(favs.empty))</visible></control>' % M)
+    section.append(note)
+
+
 def place(page_xml, home_xml=None):
     """The shell on the page (livetabs.place first). `home_xml` is the generated portrait Home page the rings are copied from; without it only the pills are added."""
     if 'windows-live-shell' in page_xml:
@@ -175,6 +214,7 @@ def place(page_xml, home_xml=None):
     ET.SubElement(edit, 'onleft').text = str(TABS)
     shrink_card(root)
     quick_switch(root)
+    your_channels(root)
     nav = list(ET.fromstring('<g>%s</g>' % home.top_nav('live', TABS)))
     rings = header.rings(home_xml, TABS, home.NAV_BASE + len(home.p.ios_tabs.ALL) - 1) if home_xml else []
     for node in nav + rings:

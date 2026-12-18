@@ -1748,6 +1748,16 @@ class LiveShell(unittest.TestCase):
             at = next(n for n, c in enumerate(clicks) if 'ActivateWindow(' in c)
             self.assertEqual(clicks[at - 1], 'Close', (ident, clicks))
 
+    def test_your_channels_are_numbered_tiles_with_live_or_time_and_no_provider_words(self):
+        lst = self.ctl(9502)
+        text = ET.tostring(lst, encoding='unicode')
+        self.assertIn('ListItem.Property(num)', text)
+        self.assertIn('ListItem.Property(when)', text)
+        self.assertIn('ListItem.Art(thumb)', text)
+        for word in ('Free', 'Pluto', 'Samsung', 'Tubi', 'Roku'):
+            self.assertNotIn(word, text)
+        self.assertIn('No channels yet', self.text)
+
     def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
         quick = self.ctl(liveshell.QUICK)
         self.assertIsNotNone(quick)
