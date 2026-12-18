@@ -385,8 +385,17 @@ def add_cover(root, scroller):
     ET.SubElement(root, 'onload').text = 'AlarmClock(KodiWinSettle,SetProperty(KodiWinSettled,1,videos),00:05,silent)'
     ET.SubElement(root, 'onunload', {'condition': title}).text = 'ClearProperty(KodiWinStale,videos)'
     ET.SubElement(root, 'onunload', {'condition': '![%s]' % title}).text = 'SetProperty(KodiWinStale,1,videos)'
-    ET.SubElement(scroller, 'animation', {'effect': 'fade', 'start': '0', 'end': '0', 'time': '0',
-                                     'condition': '!String.IsEmpty(Window(videos).Property(KodiWinStale)) + String.IsEmpty(Window(videos).Property(KodiWinSettled)) + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)'}).text = 'Conditional'
+    # A black picture over the scroller, shown by the same condition. (A zero-length fade animation was tried first on the Test Build: it covered the page but never lifted, the page stayed black.)
+    cond = '!String.IsEmpty(Window(videos).Property(KodiWinStale)) + String.IsEmpty(Window(videos).Property(KodiWinSettled)) + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)'
+    cover = ET.Element('control', {'type': 'image'})
+    for tag in ('left', 'top', 'width', 'height'):
+        ET.SubElement(cover, tag).text = scroller.findtext(tag) or '0'
+    ET.SubElement(cover, 'texture', {'colordiffuse': 'FF000000'}).text = 'special://skin/extras/portrait/white.png'
+    ET.SubElement(cover, 'visible').text = cond
+    for parent in root.iter():
+        if scroller in list(parent):
+            parent.insert(list(parent).index(scroller) + 1, cover)
+            break
 
 
 def place(page_xml):
@@ -415,8 +424,8 @@ def place(page_xml):
     for node in root.iter('control'):                      # Back sits at the page's left edge, not inside the phone column
         if node.get('type') == 'group' and any(c.get('id') == '9001' for c in node.findall('control')):
             node.find('left').text = str(BACK_X - 420)   # in the left margin, clear of the episode numbers when the page is scrolled to them (owner, PC screenshots)
-    add_cover(root, new)
     column[list(column).index(old)] = new
+    add_cover(root, new)
     root.find('controls').append(mouse_door())
     add_bars(root)
     return ET.tostring(root, encoding='unicode')

@@ -45,10 +45,12 @@ class Scrollbars(unittest.TestCase):
         self.assertIn('ClearProperty(KodiWinSettled,videos)', loads)
         self.assertTrue(any('KodiWinSettle,SetProperty(KodiWinSettled,1,videos),00:05' in t for t in loads))      # lifts the cover even if the script never runs
         scroller = next(n for n in root.iter('control') if n.get('id') == '9900')
-        cover = scroller.find('animation')
-        self.assertEqual((cover.get('effect'), cover.get('start'), cover.get('end')), ('fade', '0', '0'))
+        parent = next(n for n in root.iter() if scroller in list(n))
+        cover = list(parent)[list(parent).index(scroller) + 1]
+        self.assertEqual((cover.get('type'), cover.findtext('texture')), ('image', 'special://skin/extras/portrait/white.png'))
+        self.assertEqual((cover.findtext('width'), cover.findtext('height')), (scroller.findtext('width'), scroller.findtext('height')))
         for part in ('KodiWinStale', 'KodiWinSettled', 'Previous(fullscreenvideo)'):
-            self.assertIn(part, cover.get('condition'))                     # never covers a fresh open, or a page coming back from the player
+            self.assertIn(part, cover.findtext('visible'))                  # never covers a fresh open, or a page coming back from the player
 
     def test_focus_alarms_do_not_run_again_when_a_video_stops(self):
         page = column.wrap(portrait.video_nav('<window><defaultcontrol>50</defaultcontrol><controls/></window>'), heights={9900: 1080, 60: 1080, 52: 1080}, top=9002)
