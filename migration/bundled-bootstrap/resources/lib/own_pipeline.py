@@ -525,7 +525,7 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
     cancel = cancel or (lambda: False)
     if prepare:
         return _race(ranked, request, token, resolve_fn, cancel, clock, log, skip, preparing, speed, first=race_seconds)
-    tried, skipped, count, quick = [], 0, 0, 0
+    tried, skipped, count, quick, codes = [], 0, 0, 0, set()
     for item in ranked:
         if cancel():
             return Result(CANCELED, tried=tried)
@@ -563,6 +563,7 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
             name += ' code=%s' % _word(error.code)
         if error and type(error).__name__ in ('Problem', 'Busy') and took < QUICK_REFUSAL:
             quick += 1
+            codes.add(getattr(error, 'code', None))
         pick_trace.attempt(dict(describe(item), source='PREPARING' if prepare else describe(item)['source']), name, took, route='own',
                            log=(lambda text: line(log, text.replace('Kodi iOS pick: ', '', 1))))
         if not error:
@@ -573,7 +574,15 @@ def resolve(ranked, request, token, resolve_fn, cancel=None, clock=time.monotoni
         return Result(NONE, why='only_uncached', tried=tried)
     result = Result(FAILED, why='tries=%d' % count, tried=tried)
     result.refused = bool(count >= 2 and quick == count and not prepare)   # every source was answered "no" at once: the service itself is refusing, not these torrents
+    # AllDebrid's NO_SERVER on every try: it refuses calls from a VPN (or data centre) address it has not been told about (PC 2026-12-18, ProtonVPN on: the account check passed,
+    # every stream was refused). The person is told that, instead of "said no".
+    result.blocked = 'NO_SERVER' if (result.refused and codes == {'NO_SERVER'}) else ''
     return result
+
+
+def refusal(result):
+    """The reason to_peers gives for a refused service: 'vpn_blocked' when AllDebrid refused this VPN, else 'service_refused'."""
+    return 'vpn_blocked' if getattr(result, 'blocked', '') == 'NO_SERVER' else 'service_refused'
 
 
 def swarm_tier(item):
@@ -853,7 +862,7 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
         if mine:
             result = _attempt(mine, request, token, resolve_fn, cancel, clock, log, preparing, speed, race_seconds=RACE_STORED_SECONDS if stored_elsewhere else None)
             if getattr(result, 'refused', False):
-                return to_peers('chosen quality')
+                return to_peers('chosen quality', refusal(result))
             if result.why == 'slow_fetch':
                 # The chosen quality is only on the service's slow path. A source of another quality that the service already holds plays at once instead of waiting on peers;
                 # the fetch of the chosen one goes on, so it is stored for next time (PC log 2026-12-12: 720p picked, every 720p row unstored, cached 1080p sat unused).
@@ -870,7 +879,7 @@ def run(request, search_fn, pool, token, resolve_fn, cancel=None, clock=time.mon
     if ranked:
         result = _attempt(ranked, request, token, resolve_fn, cancel, clock, log, preparing, speed)
         if getattr(result, 'refused', False):
-            return to_peers('all qualities')
+            return to_peers('all qualities', refusal(result))
         if result.why == 'slow_fetch':
             return to_peers('still fetching', 'slow_fetch')
     if result is None:

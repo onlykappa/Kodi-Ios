@@ -23,6 +23,8 @@ def fallback(values):
 def no_service_text(why, vpn, has_key):
     """The notification when no streaming service can play the title and peers are offered. Owner log 3666521a: "a VPN is needed" showed with a VPN on, because the text ignored the VPN check
     the torrent prompt uses (ISSUE-698). `vpn` is vpn_hint's state: tunnel, direct or unknown."""
+    if why == 'vpn_blocked':      # AllDebrid NO_SERVER on every try (own_pipeline.refusal): the VPN, not the account or the title
+        return 'AllDebrid blocks this VPN. Allow it at alldebrid.com/vpn, or turn the VPN off to stream through AllDebrid.'
     head = ('Your streaming service is still fetching this' if why == 'slow_fetch' else
             'Your streaming service said no' if why == 'service_refused' else
             ('No streaming service is signed in' if not has_key else 'No streaming service could play this'))
