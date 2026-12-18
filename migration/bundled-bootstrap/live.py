@@ -297,10 +297,14 @@ def drop_old_stills(profile, xbmc, now=None):
     if now - float(last or 0) < STILL_LIFE:
         return 0
     lv.set_setting(profile, 'frames_at', now)
-    reply = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Textures.GetTextures', 'params': {'properties': ['url']},
-                                                       'filter': {'field': 'url', 'operator': 'contains', 'value': 'live_stills'}})))
+    # The filter belongs INSIDE params. Beside it Kodi ignored it and listed every cached picture, so each Live open (10 min apart) removed the whole picture cache:
+    # every poster on Home, Movies and TV downloaded again as it scrolled into view (PC 2026-12-18: Textures13.db held 2 pictures, owner: "rows don't populate quickly").
+    reply = json.loads(xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Textures.GetTextures',
+                                                       'params': {'properties': ['url'], 'filter': {'field': 'url', 'operator': 'contains', 'value': 'live_stills'}}})))
     removed = 0
     for tex in (reply.get('result') or {}).get('textures', []):
+        if 'live_stills' not in (tex.get('url') or ''):
+            continue        # never anything but a live still, whatever Kodi returns
         xbmc.executeJSONRPC(json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': 'Textures.RemoveTexture', 'params': {'textureid': tex['textureid']}}))
         removed += 1
     return removed
