@@ -107,6 +107,19 @@ class DeferredRefresh(unittest.TestCase):
         xbmc.executebuiltin.assert_called_once()
 
 
+class ShowIds(unittest.TestCase):
+    def test_a_direct_listing_gets_the_shows_tmdb_id_when_served(self):
+        data = showcache.build_direct('info=seasons&tmdb_type=tv&tmdb_id=5', 'k', get)
+        props = showcache.show_ids(data, data['items'][0]['infoproperties'])
+        self.assertEqual(props['tvshow.tmdb_id'], '5')
+        self.assertEqual(props['dbtype'], 'season')
+
+    def test_a_helper_built_value_is_kept(self):
+        data = {'props': {'param.tmdb_id': '5', 'param.tmdb_type': 'tv'}}
+        self.assertEqual(showcache.show_ids(data, {'tvshow.tmdb_id': 9})['tvshow.tmdb_id'], 9)
+        self.assertEqual(showcache.show_ids({'props': {}}, {'dbtype': 'season'}), {'dbtype': 'season'})
+
+
 class ConnectionWarm(unittest.TestCase):
     def test_the_warm_up_ends_as_an_empty_listing_not_an_error(self):
         # succeeded=False made Kodi log "Error getting ...ios_tls_warm...tmdb_id=0" at every start

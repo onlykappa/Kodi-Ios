@@ -397,12 +397,27 @@ def small_art(art):
     return out
 
 
+def show_ids(data, props):
+    """The show's TMDb id on every item, as TMDb Helper's own build sets it. The direct build (build_direct) left it out, and the PC show page reads
+    Container(50).ListItem.Property(tvshow.tmdb_id) for its cast, crew, similar and videos rows and its Download button: on 59 of 85 saved shows those
+    rows never appeared (PC 2026-12-18, C.I.D.). Filled in when served, so listings saved before this are fixed too."""
+    tmdb = str((data.get('props') or {}).get('param.tmdb_id') or '')
+    if not tmdb or (data.get('props') or {}).get('param.tmdb_type', 'tv') != 'tv':
+        return props
+    out = dict(props)
+    for key, value in (('tmdb_type', 'tv'), ('tmdb_id', tmdb), ('tvshow.tmdb_id', tmdb)):
+        if out.get(key) in (None, ''):
+            out[key] = value
+    return out
+
+
 def replay(handle, data):
     import xbmcgui
     import xbmcplugin
     from infotagger.listitem import ListItemInfoTag
     items = []
     for d in data['items']:
+        d = dict(d, infoproperties=show_ids(data, d.get('infoproperties') or {}))
         li = xbmcgui.ListItem(label=d['label'], label2=d['label2'], path=d['url'], offscreen=True)
         li.setArt(small_art(d['art']))
         tag = ListItemInfoTag(li)
