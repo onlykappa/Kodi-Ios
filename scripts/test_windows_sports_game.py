@@ -76,6 +76,11 @@ class Game(unittest.TestCase):
         self.assertIn(str(sg.RIGHT_BAR), self.ids)
         self.assertIn(str(sg.RIGHT_LIST), self.ids)
 
+    def test_live_sources_view_fits_without_scrolling(self):
+        """A live game with sources: card, Play, head, bar, three rows and Show all together fit under the header, so Show all is whole and reachable (owner test 2026-12-17: it was cut off at the bottom)."""
+        total = sg.CARD_H + 104 + 76 + 18 + 3 * sg.ROW_H + 84
+        self.assertLessEqual(total, sg.H - sg.TOP)
+
 
 if __name__ == '__main__':
     unittest.main()

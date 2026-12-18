@@ -30,10 +30,10 @@ RZ = 0.80                         # the shared feed controls (drawn for a 1080 c
 TOP = 130
 LIST, LEFT_BAR, RIGHT_LIST, RIGHT_BAR = page.LIST, 9398, 9301, 9399
 PLAY_SOURCE = 51000               # sports_game.PLAY_SOURCE
-ROW_H = 112
+ROW_H = 104
 SOURCE_SLOTS = page.SLOTS
 BLUE = 'FF0A84FF'
-CARD_H = 330
+CARD_H = 300   # the whole left column (card, Play, three sources, Show all) must fit the 950 px under the header with no scrolling: Show all sat cut off at the bottom
 SHOWN = 'String.IsEqual(Window().Property(%s),%s)'
 STATE = lambda value: SHOWN % ('state', value)
 LIVE = u.has('game.live')
@@ -84,10 +84,10 @@ def score_card():
     teams += u.text(p, mid - 190, 56, 380, 80, u.P('clock'), 'wd_s_title', p.WHITE, 'center')
     teams += u.text(p, mid - 190, 140, 380, 40, u.P('when'), 'wd_body', p.GREY, 'center')
     teams += u.text(p, mid - 190, 12, 380, 34, '[COLOR FFFF453A][B]● LIVE[/B][/COLOR]', 'wd_caption', p.WHITE, 'center').replace('</control>', '<visible>%s</visible></control>' % LIVE, 1)
-    event = crest('away', M + LW // 2, 20, 150)
-    event += u.text(p, M + 40, 180, LW - 80, 50, u.P('away.name'), 'wd_heading', p.WHITE, 'center')
-    event += u.text(p, M + 40, 230, LW - 80, 36, u.P('event.sub'), 'wd_caption', p.GREY, 'center')
-    event += u.text(p, M + 40, 266, LW - 80, 34, u.P('clock'), 'wd_body', p.GREY, 'center')
+    event = crest('away', M + LW // 2, 14, 140)
+    event += u.text(p, M + 40, 158, LW - 80, 50, u.P('away.name'), 'wd_heading', p.WHITE, 'center')
+    event += u.text(p, M + 40, 206, LW - 80, 36, u.P('event.sub'), 'wd_caption', p.GREY, 'center')
+    event += u.text(p, M + 40, 240, LW - 80, 34, u.P('clock'), 'wd_body', p.GREY, 'center')
     body += '<control type="group"><visible>%s</visible>%s</control>' % (TEAMS, teams) + '<control type="group"><visible>%s</visible>%s</control>' % (EVENT, event)
     return grp(CARD_H, body)
 
@@ -97,7 +97,7 @@ def action_area():
     slow = button(page.AUTO_SLOW, M, 8, LW, 96, '▶  Play anyway', True)
     finding = (p.image(M, 8, LW, 96, p.MEDIA + 'pill_96.png', '2EEBEBF5', border=48) + u.text(p, M, 8, LW, 96, u.P('action.text'), 'wd_button', p.WHITE, 'center') +
                p.image(M + 40, 8 + 26, 44, 44, p.MEDIA + 'ring.png', p.ACCENT, '<animation effect="rotate" end="-360" center="auto" time="1000" loop="true" reversible="false" condition="true">Conditional</animation>'))
-    out = grp(112, play, SHOWN % ('action', 'play') + ' + ' + LIVE) + grp(112, slow, SHOWN % ('action', 'slow') + ' + ' + LIVE) + grp(112, finding, SHOWN % ('action', 'finding') + ' + ' + LIVE)   # a game that has not started never offers a source
+    out = grp(104, play, SHOWN % ('action', 'play') + ' + ' + LIVE) + grp(104, slow, SHOWN % ('action', 'slow') + ' + ' + LIVE) + grp(104, finding, SHOWN % ('action', 'finding') + ' + ' + LIVE)   # a game that has not started never offers a source
     out += grp(56, u.text(p, M, 0, LW, 46, u.P('action.note'), 'wd_caption', p.GREY, 'center'), u.has('action.note'))
     return out
 
@@ -157,18 +157,18 @@ def source_row(n, row_id, play_id, cond='', x0=M, w=LW):
 
 def sources_block():
     """Sources on the page: the three best, then "Show all N sources" (which opens the whole list over the page); the ones that did not start are noted under it."""
-    head = u.text(p, M + 8, 24, 400, 50, 'Sources', 'wd_heading', p.WHITE) + u.text(p, M + 400, 28, LW - 400 - 8, 44, u.P('sources.head'), 'wd_body', p.GREY, 'right')
+    head = u.text(p, M + 8, 14, 400, 50, 'Sources', 'wd_heading', p.WHITE) + u.text(p, M + 400, 18, LW - 400 - 8, 44, u.P('sources.head'), 'wd_body', p.GREY, 'right')
     ready_live = STATE('ready') + ' + ' + LIVE
-    out = grp(90, head, ready_live)
+    out = grp(76, head, ready_live)
     track = p.image(M, 6, LW, 8, p.MEDIA + 'white.png', '33EBEBF5')
     fills = ''.join(p.image(M, 6, max(16, LW * n // 10), 8, p.MEDIA + 'white.png', p.ACCENT,
                             '<visible>%s + %s + !%s</visible>' % (STATE('ready'), SHOWN % ('sources.bar', n), SHOWN % ('sources.bar.done', 'true'))) for n in range(1, 11))
-    out += grp(24, track + fills, ready_live + ' + ' + u.has('sources.bar'))
+    out += grp(18, track + fills, ready_live + ' + ' + u.has('sources.bar'))
     out += ''.join(source_row(n, page.SOURCE + n, PLAY_SOURCE + n, ' + ' + LIVE) for n in range(3))
-    show = button(SHOW_ALL, M, 10, LW, 76, u.P('sources.all'), False, extra='<onclick>SetProperty(%s,true)</onclick><onclick>SetFocus(%d)</onclick>' % (ALL, page.SCROLL_SOURCE))
-    bar = p.image(M + LW // 2 - 150, 10 + 76 - 16, 300, 4, p.MEDIA + 'white.png', 'FF4EA1FF', '<visible>Control.HasFocus(%d)</visible>' % SHOW_ALL)
-    arrow = u.text(p, M + LW - 90, 10, 60, 76, '\u203a', 'wd_heading', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>Control.HasFocus(%d)</visible>' % SHOW_ALL, 1)
-    out += grp(96, show + bar + arrow, u.has('sources.all') + ' + ' + LIVE)
+    show = button(SHOW_ALL, M, 4, LW, 76, u.P('sources.all'), False, extra='<onclick>SetProperty(%s,true)</onclick><onclick>SetFocus(%d)</onclick>' % (ALL, page.SCROLL_SOURCE))
+    bar = p.image(M + LW // 2 - 150, 4 + 76 - 14, 300, 4, p.MEDIA + 'white.png', 'FF4EA1FF', '<visible>Control.HasFocus(%d)</visible>' % SHOW_ALL)
+    arrow = u.text(p, M + LW - 90, 4, 60, 76, '\u203a', 'wd_heading', p.WHITE, 'center').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>Control.HasFocus(%d)</visible>' % SHOW_ALL, 1)
+    out += grp(84, show + bar + arrow, u.has('sources.all') + ' + ' + LIVE)
     out += grp(50, u.text(p, M, 0, LW, 40, u.P('more.text'), 'wd_caption', p.GREY, 'center'), u.has('more.text') + ' + ' + u.has('sources.all') + ' + ' + LIVE)
     return out
 
