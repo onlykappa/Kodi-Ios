@@ -572,6 +572,16 @@ class DesktopShowPage(unittest.TestCase):
             self.assertIn('Windows_Show_%s' % key, v)
         self.assertIn('tvshow.tmdb_id', v)
 
+    def test_the_previous_shows_art_title_and_plot_wait_for_the_new_listing(self):
+        shared = ET.fromstring(self.show.p.video_nav('<window/>'))
+        page = self.show.show_list(shared)
+        waiting = [c for c in page.iter('control') if any(a.get('condition') == 'Container.IsUpdating' for a in c.findall('animation'))]
+        texts = ' '.join((c.findtext('texture') or '') + (c.findtext('label') or '') for c in waiting)
+        for part in ('Portrait_Show_Art', 'Portrait_Show_Title', 'Portrait_Show_Plot'):
+            self.assertIn(part, texts)
+        for c in waiting:            # drawn clear, never hidden: a hidden child of the grouplist would move the page under it
+            self.assertNotIn('Container.IsUpdating', ' '.join(v.text or '' for v in c.findall('visible')))
+
     def test_stale_episode_rows_do_not_hide_the_provider_container(self):
         shared = ET.fromstring(self.show.p.video_nav('<window/>'))
         page = self.show.show_list(shared)

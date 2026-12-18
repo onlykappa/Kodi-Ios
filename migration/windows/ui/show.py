@@ -116,13 +116,20 @@ def below():
     return out
 
 
+# Owner (real mouse, 2026-12-18): a show page showed the PREVIOUS show's picture for a moment. The page is kept in memory (MyVideoNav,
+# KEEP_IN_MEMORY) and Kodi keeps drawing the old listing while it fetches the new one (Container.IsUpdating), so the art, the title and the
+# plot of the show before are shown until the new show arrives. They are drawn clear until the new listing is there, then fade in: a
+# conditional animation, not <visible>, because the plot sits in the page's grouplist and a hidden child would move everything under it.
+FRESH = '<animation effect="fade" start="100" end="0" time="150" condition="Container.IsUpdating">Conditional</animation>'
+
+
 def hero(shared):
     art = '$VAR[Portrait_Show_Art]'
-    xml = (p.image(0, 0, W, HERO, art, p.WHITE, '', '>scale', background=True) +
+    xml = (p.image(0, 0, W, HERO, art, p.WHITE, FRESH, '>scale', background=True) +
            p.image(0, 0, 1300, HERO, 'special://skin/extras/windows/hero_left.png') +
            p.image(0, 0, 1000, HERO, 'special://skin/extras/windows/hero_left.png') +
            p.image(0, HERO - 260, W, 260, p.MEDIA + 'hero_fade.png') +
-           p.label(X, 130, 1200, 150, '$VAR[Portrait_Show_Title]', 'wd_title', p.WHITE, 'left', '<aligny>bottom</aligny><wrapmultiline>false</wrapmultiline><scroll>false</scroll>') +
+           p.label(X, 130, 1200, 150, '$VAR[Portrait_Show_Title]', 'wd_title', p.WHITE, 'left', '<aligny>bottom</aligny><wrapmultiline>false</wrapmultiline><scroll>false</scroll>' + FRESH) +
            p.label(X, 320, 1100, 40, '[COLOR %s]$VAR[Portrait_Show_Rating,\u2605 ]  [/COLOR]$VAR[Portrait_Show_Year]$VAR[Windows_Show_Seasons]$VAR[Portrait_Show_Genres,  \u00b7  ]' % p.ACCENT,
                    'wd_body', p.GREY, 'left') +
            p.label(X, 452, 900, 32, '$INFO[Window(Home).Property(KodiIOS.ShowContinueLeft)]', 'wd_caption', p.GREY, 'left', '<visible>%s</visible>' % HAS_RESUME))
@@ -292,7 +299,7 @@ def show_list(shared_page):
     lists.append(deepcopy(old.find('visible')))
     lists.append(hero(shared))
     lists.append(ET.fromstring('<control type="textbox"><left>%d</left><top>14</top><width>1100</width><height max="300">auto</height><font>wd_body</font><textcolor>%s</textcolor>'
-                               '<label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll></control>' % (X, p.GREY)))
+                               '<label>$VAR[Portrait_Show_Plot]</label><autoscroll>false</autoscroll>%s</control>' % (X, p.GREY, FRESH)))
     lists.append(season_row(shared))
     for ident in (50, 60, 52):
         node = deepcopy(find(old, ident))
