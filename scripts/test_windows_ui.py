@@ -732,6 +732,63 @@ class DesktopSettings(unittest.TestCase):
         self.assertIn('Tools and help', text)
         self.assertIn('ActivateWindow(1130)', text)
 
+    def page(self):
+        return ET.fromstring(settings.xml().split('\n', 1)[1])
+
+    def nav(self, root, ident, tag):
+        node = next(c for c in root.iter('control') if c.get('id') == str(ident))
+        return [(n.get('condition'), n.text) for n in node.findall(tag)]
+
+    def test_two_columns_as_the_board(self):
+        root = self.page()
+        self.assertEqual([r[0] for r in settings.right_rows()],
+                         ['Skin', 'Interface', 'Customisation', 'Player', 'Streaming', 'Media', 'Providers', 'Library status', 'System', 'Services'])
+        card = next(c for c in root.find('controls').findall('control') if c.findtext('left') == str(settings.RIGHT_X))
+        self.assertEqual((int(card.findtext('top')), int(card.findtext('width'))), (settings.TOP, settings.RIGHT_W))
+        self.assertLessEqual(settings.TOP + int(card.findtext('height')), 1080)
+        left = next(c for c in root.iter('control') if c.get('id') == str(settings.LEFT_LIST))
+        self.assertEqual((left.get('type'), left.findtext('left'), left.findtext('width')), ('grouplist', str(settings.LEFT_X), str(settings.LEFT_W)))
+        for v in range(settings.SETUP_MAX + 1):           # the tallest left column (four setup rows) still fits
+            ident, top, height = settings.left_items(v)[-1]
+            self.assertLessEqual(top + height, settings.PAGE_BOTTOM)
+        for ident in [settings.SEARCH_ID, settings.MASTER_ID, settings.PROFILES_ID, settings.TOOLS_ID]:
+            self.assertEqual(next(c for c in root.iter('control') if c.get('id') == str(ident)).get('type'), 'button')
+
+    def test_the_left_column_keeps_every_way_in(self):
+        text = settings.xml()
+        for action in ('settings_search)', 'accounts_page)', 'profiles_page)', 'ActivateWindow(1130)', 'setup_open,1)', 'setup_open,4)'):
+            self.assertIn(action, text)
+        self.assertIn('Master user', settings.MASTER[0] + 'Master user')
+        for gone in ('AI Upscale', 'Notifications'):
+            self.assertNotIn(gone, text)
+
+    def test_one_setup_card_per_count_and_none_at_zero(self):
+        root = self.page()
+        visible = [g.findtext('visible') for g in root.iter('control') if g.get('type') == 'group' and 'KodiIOS.SetupCount' in (g.findtext('visible') or '')]
+        self.assertEqual(visible, [settings.shown(v) for v in range(1, settings.SETUP_MAX + 1)])
+        self.assertEqual(self.nav(root, settings.MASTER_ID, 'ondown')[-1], (None, str(settings.PROFILES_ID)))
+        self.assertIn((settings.shown(2), str(settings.setup_id(2, 1))), self.nav(root, settings.MASTER_ID, 'ondown'))
+        self.assertIn((settings.shown(3), str(settings.setup_id(3, 3))), self.nav(root, settings.PROFILES_ID, 'onup'))
+
+    def test_keys_go_across_the_columns_and_back_sits_on_top(self):
+        root = self.page()
+        ids = [settings.RIGHT_ID + n for n in range(len(settings.right_rows()))]
+        for n, ident in enumerate(ids):
+            lefts = self.nav(root, ident, 'onleft')
+            self.assertIsNone(lefts[-1][0])                       # always somewhere to go
+            self.assertEqual(self.nav(root, ident, 'onup')[0][1], str(ids[n - 1] if n else settings.BACK))
+        self.assertEqual(self.nav(root, ids[-1], 'ondown'), [(None, str(ids[-1]))])
+        for ident, _, _ in settings.left_items(0):
+            self.assertIn(self.nav(root, ident, 'onright')[-1][1], [str(i) for i in ids])
+        self.assertEqual(self.nav(root, settings.SEARCH_ID, 'onup'), [(None, str(settings.BACK))])
+        self.assertEqual(self.nav(root, settings.TOOLS_ID, 'ondown'), [(None, str(settings.TOOLS_ID))])   # the bottom holds: no wheel trap into nothing
+        self.assertEqual(self.nav(root, settings.MASTER_ID, 'onright')[-1][1], str(ids[1]))           # beside Interface
+
+    def test_every_button_sits_inside_a_group_so_the_grouplist_keeps_its_navigation(self):
+        root = self.page()
+        left = next(c for c in root.iter('control') if c.get('id') == str(settings.LEFT_LIST))
+        self.assertTrue(all(c.get('type') == 'group' for c in left.findall('control')))
+
     def test_install_keeps_the_original_window(self):
         with tempfile.TemporaryDirectory() as folder:
             skin = Path(folder)

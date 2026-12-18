@@ -1,6 +1,6 @@
 """Windows-only desktop Settings home (1080i/Settings.xml, replacing the landscape skin's own window for this app).
 
-One page, one column, margin to margin (the owner's rule for every page): KODI (skin, interface, player, media, providers, library status, system, services, profiles) and
+Two columns (owner 2026-12-18, board settings-two-column.png; see xml()). The rows: KODI (skin, interface, player, media, providers, library status, system, services, profiles) and
 ACCOUNTS AND TOOLS (Google Drive, favourites, updates, how it works, add-ons, file manager, event log, diagnostics, information).
 It follows the platform capability table (capabilities.py, DEC-WIN-003): a row tied to a capability the Windows edition does not have
 (AI upscale needs the converter, the iPhone's closed-app notifications, AirPlay, iPhone recovery) is left out, and the bottom line says so in
@@ -139,9 +139,183 @@ def page(title, groups, first_id, back=BACK, window=''):
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<window%s><defaultcontrol always="true">%d</defaultcontrol><controls>' % (window, flat[0]) + body + '</controls></window>')
 
 
+# Two columns (owner 2026-12-18, approved board 40 Design/windows-settings-board/settings-two-column.png): search, the master user and what is left to set up
+# on the left; one card with Kodi's own pages on the right. Profiles and Tools and help stay reachable in a small card under the left column.
+LEFT_X, LEFT_W = M, 560
+RIGHT_X, RIGHT_W = 672, 1176
+TOP = 124
+PAGE_BOTTOM = 1040
+RIGHT_ROW = 86                         # ten rows: 124 + 860 = 984, inside 1080
+RIGHT_ORDER = ('Skin', 'Interface', 'Customisation', 'Player', 'Streaming', 'Media', 'Providers', 'Library status', 'AI Upscale', 'System', 'Services')
+RIGHT_ID = 9100
+SEARCH_ID, MASTER_ID, PROFILES_ID, TOOLS_ID = 9140, 9141, 9145, 9146
+LEFT_LIST = 9139
+SEARCH = BOOT % 'settings_search'      # the shared Settings search window (IOSSettingsSearch.xml, widened by fullwidth.py)
+SEARCH_H, MASTER_H, LEFT_GAP = 68, 144, 22
+SETUP_HEAD, SETUP_ROW, SETUP_MAX = 76, 92, 4    # setup_items.MAX_ROWS; four rows end at 1018
+SMALL_ROW = 86
+AVATAR = 'FF5E5CE6'
+MASTER = ('$INFO[System.ProfileName]', 'Trakt, Drive, Elementum & more', BOOT % 'accounts_page')
+MORE = [('Profiles', 'Master profile, login screen and others', BOOT % 'profiles_page', 'user.png', BLUE, ''), TOOLS_ROW]
+COUNT = 'Window(Home).Property(KodiIOS.SetupCount)'
+
+
+def setup_id(v, k):
+    """Row k of the card drawn for v rows to finish (only the card for the current count is shown, as on the phone)."""
+    return 9150 + 10 * (v - 1) + k
+
+
+def shown(v):
+    return 'String.IsEqual(%s,%d)' % (COUNT, v)
+
+
+def right_rows(table=None):
+    rows = {r[0]: r for r in supported(KODI + DEVICE, table)}
+    return [rows[name] for name in RIGHT_ORDER if name in rows]
+
+
+def left_items(v):
+    """(id, top, height) of each focusable item of the left column while the card for v rows is shown (0: no card)."""
+    y = TOP
+    out = [(SEARCH_ID, y, SEARCH_H)]
+    y += SEARCH_H + LEFT_GAP
+    out.append((MASTER_ID, y, MASTER_H))
+    y += MASTER_H + LEFT_GAP
+    if v:
+        out += [(setup_id(v, k), y + SETUP_HEAD + (k - 1) * SETUP_ROW, SETUP_ROW) for k in range(1, v + 1)]
+        y += SETUP_HEAD + v * SETUP_ROW + LEFT_GAP
+    out += [(PROFILES_ID, y, SMALL_ROW), (TOOLS_ID, y + SMALL_ROW, SMALL_ROW)]
+    return out
+
+
+def nearest(items, centre):
+    return min(items, key=lambda item: abs(item[1] + item[2] / 2 - centre))[0]
+
+
+def by_count(tag, pick):
+    """One navigation tag per setup-card count, the no-card case last (Kodi takes the first that holds)."""
+    out = ''.join('<%s condition="%s">%d</%s>' % (tag, shown(v), pick(v), tag) for v in range(SETUP_MAX, 0, -1))
+    return out + '<%s>%d</%s>' % (tag, pick(0), tag)
+
+
+def rim(ident, x, y, w, h, radius):
+    focus = '<visible>Control.HasFocus(%d)</visible>' % ident
+    return p.surface(x, y, w, h, 'round_s.png', 'FFFFFFFF', radius, focus) + p.surface(x + 3, y + 3, w - 6, h - 6, 'round_s.png', 'FF2C2C2E', radius - 3, focus)
+
+
+def button(ident, x, y, w, h, action, nav):
+    return ('<control type="button" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><label></label><texturefocus /><texturenofocus />'
+            '%s<onclick>%s</onclick></control>' % (ident, x, y, w, h, nav, sx.escape(action)))
+
+
+def card_row(ident, y, w, h, spec, first, nav, tile=56, x0=32):
+    """A row: coloured tile with a white glyph, the name with one grey line under it, a chevron (the board's right card)."""
+    label, text, action, glyph, tint, _ = spec
+    out = button(ident, 0, y, w, h, action, nav) + rim(ident, 0, y, w, h, CARD_R)
+    if not first:
+        out += p.image(0, y, w, 1, p.MEDIA + 'white.png', '24EBEBF5', '<visible>!Control.HasFocus(%d)</visible>' % ident)
+    ty = y + (h - tile) // 2
+    tx = x0 + tile + 26
+    out += p.surface(x0, ty, tile, tile, 'tile84.png', tint, 14) + p.icon(x0 + 13, ty + 13, tile - 26, glyph, p.WHITE)
+    out += p.label(tx, y + 8, w - tx - 80, 42, label, 'wd_action', p.WHITE, 'left', '<scroll>false</scroll>')
+    out += p.label(tx, y + 46, w - tx - 80, 32, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+    out += p.icon(w - 48, y + (h - 22) // 2, 22, 'chevron-right.png', p.GREY)
+    return out
+
+
+def group(x, y, w, h, inner, visible=''):
+    return '<control type="group"><left>%d</left><top>%d</top><width>%d</width><height>%d</height>%s%s</control>' % (
+        x, y, w, h, '<visible>%s</visible>' % visible if visible else '', inner)
+
+
+def right_card(rows):
+    ids = [RIGHT_ID + n for n in range(len(rows))]
+    h = RIGHT_ROW * len(rows)
+    inner = p.surface(0, 0, RIGHT_W, h, 'round_s.png', p.SURFACE, CARD_R)
+    for i, spec in enumerate(rows):
+        centre = TOP + i * RIGHT_ROW + RIGHT_ROW / 2
+        nav = '<onup>%d</onup><ondown>%d</ondown>' % (ids[i - 1] if i else BACK, ids[i + 1] if i + 1 < len(ids) else ids[i])
+        nav += by_count('onleft', lambda v, c=centre: nearest(left_items(v), c))
+        inner += card_row(ids[i], i * RIGHT_ROW, RIGHT_W, RIGHT_ROW, spec, i == 0, nav)
+    return group(RIGHT_X, TOP, RIGHT_W, h, inner), ids
+
+
+def right_of(centre, ids):
+    return ids[max(0, min(len(ids) - 1, int((centre - TOP) // RIGHT_ROW)))]
+
+
+def left_column(ids):
+    """Search, the master user, the setup card for the current count and the Profiles / Tools card, stacked in a grouplist so a hidden card takes no room.
+    The grouplist rewrites the Up / Down of its direct children (Kodi CGUIControlGroupList::AddControl); every button sits inside a group, so it keeps its own."""
+    def nav(ident, up, down):
+        right = by_count('onright', lambda v: right_of(next(t + h / 2 for i, t, h in left_items(v) if i == ident) if any(i == ident for i, _, _ in left_items(v))
+                                                   else TOP, ids))
+        return '%s%s%s' % (up, down, right)
+
+    def last_setup(v):
+        return setup_id(v, v) if v else MASTER_ID
+
+    out = ''
+    w = LEFT_W
+    # Search: a pill that opens the Settings search window.
+    inner = button(SEARCH_ID, 0, 0, w, SEARCH_H, SEARCH, nav(SEARCH_ID, '<onup>%d</onup>' % BACK, '<ondown>%d</ondown>' % MASTER_ID))
+    inner += p.surface(0, 0, w, SEARCH_H, 'round_s.png', p.SURFACE, SEARCH_H // 2) + rim(SEARCH_ID, 0, 0, w, SEARCH_H, SEARCH_H // 2)
+    inner += p.icon(28, (SEARCH_H - 24) // 2, 24, 'magnifying-glass.png', p.GREY)
+    inner += p.label(70, 0, w - 100, SEARCH_H, 'Search', 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
+    out += group(0, 0, w, SEARCH_H, inner)
+    # The master user: the Accounts page (Trakt, Drive, Elementum and the rest).
+    name, text, action = MASTER
+    down = by_count('ondown', lambda v: setup_id(v, 1) if v else PROFILES_ID)
+    inner = button(MASTER_ID, 0, 0, w, MASTER_H, action, nav(MASTER_ID, '<onup>%d</onup>' % SEARCH_ID, down))
+    inner += p.surface(0, 0, w, MASTER_H, 'round_s.png', p.SURFACE, CARD_R) + rim(MASTER_ID, 0, 0, w, MASTER_H, CARD_R)
+    inner += p.surface(28, 26, 92, 92, 'round.png', AVATAR) + p.icon(28 + 24, 26 + 22, 44, 'user.png', 'FF3A2A8C')
+    inner += p.label(144, 32, w - 220, 46, '[B]%s[/B]' % name, 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll>')
+    inner += p.label(144, 80, w - 220, 32, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+    inner += p.icon(w - 48, (MASTER_H - 22) // 2, 22, 'chevron-right.png', p.GREY)
+    out += group(0, 0, w, MASTER_H, inner)
+    # What is left to set up: setup_items.py fills KodiIOS.Setup.* (the phone's own source); one card per count, none at 0.
+    P = lambda field, k=None: '$INFO[Window(Home).Property(KodiIOS.Setup%s)]' % ('.%d.%s' % (k, field) if k else field)
+    for v in range(1, SETUP_MAX + 1):
+        h = SETUP_HEAD + v * SETUP_ROW
+        inner = p.surface(0, 0, w, h, 'round_s.png', p.SURFACE, CARD_R)
+        inner += p.label(28, 0, w - 200, SETUP_HEAD, '[B]%s[/B]' % P('Head'), 'wd_body', p.WHITE, 'left', '<aligny>center</aligny>')
+        inner += p.label(w - 228, 0, 200, SETUP_HEAD, P('Left'), 'wd_body', p.GREY, 'right', '<aligny>center</aligny>')
+        for k in range(1, v + 1):
+            ident, y = setup_id(v, k), SETUP_HEAD + (k - 1) * SETUP_ROW
+            up = '<onup>%d</onup>' % (setup_id(v, k - 1) if k > 1 else MASTER_ID)
+            down = '<ondown>%d</ondown>' % (setup_id(v, k + 1) if k < v else PROFILES_ID)
+            inner += button(ident, 0, y, w, SETUP_ROW, 'RunScript(service.kodi.ios.bootstrap,setup_open,%d)' % k, nav(ident, up, down)) + rim(ident, 0, y, w, SETUP_ROW, CARD_R)
+            inner += p.image(0, y, w, 1, p.MEDIA + 'white.png', '24EBEBF5', '<visible>!Control.HasFocus(%d)</visible>' % ident)
+            icon = P('icon', k)
+            brand = 'String.StartsWith(Window(Home).Property(KodiIOS.Setup.%d.icon),brand_)' % k
+            path = 'String.StartsWith(Window(Home).Property(KodiIOS.Setup.%d.icon),special://)' % k
+            ty = y + (SETUP_ROW - 56) // 2
+            inner += p.image(28, ty, 56, 56, p.MEDIA + icon, 'FFFFFFFF', '<visible>%s</visible>' % brand)
+            inner += p.surface(28, ty, 56, 56, 'tile84.png', P('tint', k), 14, '<visible>!%s</visible>' % brand)
+            inner += p.image(28 + 13, ty + 13, 30, 30, icon, p.WHITE, '<visible>%s</visible>' % path, '>keep')
+            inner += p.image(28 + 13, ty + 13, 30, 30, p.ICONS + icon, p.WHITE, '<visible>!%s + !%s</visible>' % (brand, path), '>keep')
+            inner += p.label(112, y + 10, w - 180, 40, P("name", k), 'wd_action', p.WHITE, 'left', '<scroll>false</scroll>')
+            inner += p.label(112, y + 50, w - 180, 32, P("sub", k), 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+            inner += p.icon(w - 48, y + (SETUP_ROW - 22) // 2, 22, 'chevron-right.png', p.GREY)
+        out += group(0, 0, w, h, inner, shown(v))
+    # Profiles and Tools and help (Drive, favourites, updates, how it works, add-ons, file manager, event log, diagnostics, AirPlay test, information).
+    h = SMALL_ROW * len(MORE)
+    inner = p.surface(0, 0, w, h, 'round_s.png', p.SURFACE, CARD_R)
+    up = by_count('onup', last_setup)
+    inner += card_row(PROFILES_ID, 0, w, SMALL_ROW, MORE[0], True, nav(PROFILES_ID, up, '<ondown>%d</ondown>' % TOOLS_ID), 52, 28)
+    inner += card_row(TOOLS_ID, SMALL_ROW, w, SMALL_ROW, MORE[1], False, nav(TOOLS_ID, '<onup>%d</onup>' % PROFILES_ID, '<ondown>%d</ondown>' % TOOLS_ID), 52, 28)
+    out += group(0, 0, w, h, inner)
+    return ('<control type="grouplist" id="%d"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><orientation>vertical</orientation>'
+            '<itemgap>%d</itemgap><usecontrolcoords>true</usecontrolcoords>%s</control>' % (LEFT_LIST, LEFT_X, TOP, LEFT_W, PAGE_BOTTOM - TOP, LEFT_GAP, out))
+
+
 def xml(table=None):
-    """Settings home: Accounts, then Kodi, Device, and one Tools and help row (approved mockup, board 1)."""
-    return page('Settings', [('', [KODI[0]], True), ('Kodi', supported(KODI[1:], table), False), ('Device', supported(DEVICE, table), False), ('', [TOOLS_ROW], False)], 9100)
+    """Settings home, two columns (approved board settings-two-column.png)."""
+    card, ids = right_card(right_rows(table))
+    body = p.image(0, 0, W, H, p.MEDIA + 'white.png', p.BG) + left_column(ids) + card
+    body += p.nav_button(BACK, M - 10 + 18, 16, 'chevron-left.png', 'Action(Back)', '<ondown>%d</ondown><onright>%d</onright>' % (SEARCH_ID, ids[0]))
+    body += p.label(M + 90, 26, 900, 90, 'Settings', 'wd_s_title', p.WHITE, 'left')
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<window><defaultcontrol always="true">%d</defaultcontrol><controls>%s</controls></window>' % (ids[0], body)
 
 
 def tools_xml(table=None):
