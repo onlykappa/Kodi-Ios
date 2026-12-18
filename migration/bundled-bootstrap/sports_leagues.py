@@ -194,7 +194,18 @@ def run(args=(), provider=None, clock=time.time, on_league=None, seed=None):
             props.update(sf.edit_state(provider))
             if props.get('empty.text') and sf.none_selected(provider):
                 props['empty.text'] = sf.NONE_TITLE + '. ' + sf.NONE_TEXT
-            for key,value in props.items():self.setProperty(key,value)
+            if os.name=='nt':   # Windows: set only the properties that changed, so the 30 s tick and the 60 s reload do not make Kodi re-lay-out every tile for the same text (owner: Leagues hitches while scrolling)
+                shown=getattr(self,'shown',None)
+                if shown is None:shown=self.shown={}
+                for key,value in props.items():
+                    if shown.get(key)!=value:
+                        shown[key]=value
+                        self.setProperty(key,value)
+                for key in [k for k in shown if k not in props]:
+                    del shown[key]
+                    self.setProperty(key,'')
+            else:
+                for key,value in props.items():self.setProperty(key,value)
 
         def refresh(self, reload=True):
             with self.lock:
