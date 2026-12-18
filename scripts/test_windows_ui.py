@@ -53,6 +53,25 @@ class DesktopHome(unittest.TestCase):
             for row in rows:
                 self.assertLessEqual(hero + gap + int(row.findtext('height')), room, column_.get('id'))
 
+    def test_movies_and_tv_rows_stay_processed_while_their_tab_is_open(self):
+        """Owner 2026-12-17: Movies and TV opened with no rows until Library and back. A row hidden for having no items is not processed, so the source
+        that arrives after the tab opens was never fetched. While its tab is the open one, marked seen and inside its load window the row stays shown, so it fetches."""
+        x = ui.home_xml(True)
+        root = ET.fromstring(x)
+        for ident, tab in (('15003', 'movies'), ('25003', 'tv')):
+            row = next(n for n in root.iter('control') if n.get('id') == ident)
+            shown = row.findtext('visible')
+            self.assertIn('Container(%s).NumItems,0' % ident, shown)
+            self.assertIn('Property(Portrait.Tab),%s' % tab, shown)
+            self.assertIn('Portrait.Seen.%s' % tab, shown)
+            self.assertIn('Property(Portrait.Rows.%s)' % tab, shown)          # ends, or empty rows would push the real ones off the screen
+            clicks = [c.text for c in root.iter('onclick') if c.text and 'Portrait.Rows.%s' % tab in c.text]
+            self.assertEqual(len(clicks), 3)
+            self.assertTrue(any(t.startswith('AlarmClock(') and ui.LOAD_WINDOW in t for t in clicks))
+        for n in root.iter('control'):
+            if n.get('id') and n.get('id').startswith('50') and n.get('type') == 'list':
+                self.assertNotIn('Portrait.Tab', n.findtext('visible') or '', n.get('id'))   # Home's own rows are unchanged
+
     def test_a_row_item_click_has_an_answer_for_every_kind_of_item(self):
         text = ui.movie_click(5002)
         for kind in ('movie', 'tvshow', 'episode'):
@@ -1713,7 +1732,7 @@ class HomeRowsNavigate(unittest.TestCase):
                 shown = group.find('visible')
                 self.assertIsNotNone(shown, row_id)
                 self.assertEqual(shown.get('allowhiddenfocus'), 'true', row_id)
-                self.assertEqual(shown.text, 'Integer.IsGreater(Container(%s).NumItems,0) | Container(%s).IsUpdating' % (row_id, row_id))
+                self.assertTrue(shown.text.startswith('Integer.IsGreater(Container(%s).NumItems,0) | Container(%s).IsUpdating' % (row_id, row_id)), row_id)   # a Movies or TV row adds its open-tab term
                 checked += 1
         self.assertGreater(checked, 3)
 

@@ -209,6 +209,30 @@ def seen(ident):
     return 'Integer.IsGreater(Container(%d).NumItems,0)' % ident
 
 
+LOAD_WINDOW = '00:03'      # how long a tab's empty rows stay shown after its first open, so each can fetch its source
+
+
+def wanted(key):
+    """The Movies and TV rows take no source until the tab is open and marked seen (lazy_tab_rows). A row hidden for having no items is not processed, so a source that
+    arrives after the tab opens was never fetched: the rows loaded only on Home's next init, which is why they were missing until Library and back (owner 2026-12-17).
+    Until Portrait.Rows.<tab> is set (LOAD_WINDOW after the first open, or at once if rows are already there) the open tab's rows stay shown, empty or not, so each fetches.
+    Empty rows must not keep showing after that: a shown empty row holds its 470 px in the column and pushes the real rows off the screen."""
+    if key not in ('movies', 'tv'):
+        return ''
+    return (' | [String.IsEqual(Window(Home).Property(Portrait.Tab),%s) + !String.IsEmpty(Window(Home).Property(Portrait.Seen.%s))'
+            ' + String.IsEmpty(Window(Home).Property(Portrait.Rows.%s))]' % (key, key, key))
+
+
+def open_rows(key):
+    """What a click on the Movies or TV pill does about the rows: start the window when none has loaded yet, otherwise end it now."""
+    ids = [HEROES[key] + 1001 + n for n in range(12)]
+    none = ' + '.join('!Integer.IsGreater(Container(%d).NumItems,0)' % i for i in ids)
+    some = '[%s]' % ' | '.join('Integer.IsGreater(Container(%d).NumItems,0)' % i for i in ids)
+    clear = 'ClearProperty(Portrait.Rows.%s,home)' % key
+    return [(none, clear), (none, 'AlarmClock(KodiRows%s,SetProperty(Portrait.Rows.%s,1,home),%s,silent)' % (key, key, LOAD_WINDOW)),
+            (some, 'SetProperty(Portrait.Rows.%s,1,home)' % key)]
+
+
 PREVIEW_ROWS = 2            # the first screen: the hero and two poster rows; the rest load behind it
 PREVIEW_POSTERS = 8         # 1776 / 256 = 6.9 posters across
 
@@ -326,7 +350,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # The column is 960 high; the hero takes 440 + a 20 gap, so a poster row must fit in 500 or the first row never gets a hover, a click or a right-click
             # until the page is scrolled (PC test: "poster clicks, hover rim and right-click do nothing"; found on the rig, the row was 519 high). 74 + 420 = 494.
             height = 292 if wide else 420
-            hide = '<visible allowhiddenfocus="true">%s</visible>' % seen(ident)
+            hide = '<visible allowhiddenfocus="true">%s%s</visible>' % (seen(ident), wanted(key))
             # Title and row are ONE group child of the column. Lists placed straight in a column's grouplist took Left and Right but swallowed Up and
             # Down (rig, review 2026-12-10: focus stuck on Continue Watching); inside a group the explicit onup / ondown targets are followed.
             # The row's GROUP hides with the row. A group keeps its declared height in the column even when everything inside it is hidden, so on a PC with
@@ -336,7 +360,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # PC #122 (real pointer): 24 shorter, so two rows and the gap (470 + 20 + 470) fit the 960 column at the bottom stop. A group that sticks out of the top of the column gets no
             # mouse (IsControlOnScreen wants the whole group inside), and the row above the last one was dead. The list inside is untouched; it overflows by 24 px of empty margin.
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height - ROW_FIT) +
-                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating</visible>' % (seen(ident), ident) +
+                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating%s</visible>' % (seen(ident), ident, wanted(key)) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
                       preview_strip(ident, previews[(key, n)])) if previews and (key, n) in previews else '') +
@@ -358,8 +382,8 @@ def home_xml(fixture=False, hubs=None, previews=None):
         return [('', 'SetFocus(%d)' % tab_id), (ready, 'AlarmClock(wdtabfocus,SetFocus(%d),00:00,silent)' % hero_play)]
     actions = {
         'home': [('', 'ClearProperty(Portrait.Tab,home)')] + to_hero(101, 4001, 4000),
-        'movies': [('', 'SetProperty(Portrait.Seen.movies,1,home)'), ('', 'SetProperty(Portrait.Tab,movies,home)')] + to_hero(102, 14001, 14000),
-        'tv': [('', 'SetProperty(Portrait.Seen.tv,1,home)'), ('', 'SetProperty(Portrait.Tab,tv,home)')] + to_hero(104, 24001, 24000),
+        'movies': [('', 'SetProperty(Portrait.Seen.movies,1,home)'), ('', 'SetProperty(Portrait.Tab,movies,home)')] + open_rows('movies') + to_hero(102, 14001, 14000),
+        'tv': [('', 'SetProperty(Portrait.Seen.tv,1,home)'), ('', 'SetProperty(Portrait.Tab,tv,home)')] + open_rows('tv') + to_hero(104, 24001, 24000),
         'live': [('', 'RunScript(service.kodi.ios.bootstrap,live)')],
         'library': [('', 'ActivateWindow(1103)')],
         'search': [('', 'ActivateWindow(1105)')]}
