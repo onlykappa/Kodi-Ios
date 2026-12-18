@@ -125,6 +125,9 @@ def apply(skin, fixture=None):
     spec = importlib.util.spec_from_file_location('windows_liveshell', ROOT / 'migration/windows/ui/liveshell.py')
     liveshell = importlib.util.module_from_spec(spec);spec.loader.exec_module(liveshell)
     print('Live top bar:', ', '.join(liveshell.install(skin)) or 'already placed')
+    spec = importlib.util.spec_from_file_location('windows_wheel', ROOT / 'migration/windows/ui/wheel.py')
+    wheel = importlib.util.module_from_spec(spec);spec.loader.exec_module(wheel)
+    print('Wheel anchor:', ', '.join(wheel.install(skin)) or 'already placed')   # after Home, the show page and Live are final
     spec = importlib.util.spec_from_file_location('windows_player', ROOT / 'migration/windows/ui/player.py')
     player = importlib.util.module_from_spec(spec);spec.loader.exec_module(player)
     print('Video controls:', ', '.join(player.install(skin)) or 'already placed')
