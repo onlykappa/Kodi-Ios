@@ -156,7 +156,7 @@ SETUP_HEAD, SETUP_ROW, SETUP_MAX = 76, 92, 4    # setup_items.MAX_ROWS; four row
 SMALL_ROW = 86
 AVATAR = 'FF5E5CE6'
 MASTER = ('$INFO[System.ProfileName]', 'Trakt, Drive, Elementum & more', BOOT % 'accounts_page')
-MORE = [('Profiles', 'Master profile, login screen and others', BOOT % 'profiles_page', 'user.png', BLUE, ''), TOOLS_ROW]
+MORE = [('Profiles', 'Master profile and others', BOOT % 'profiles_page', 'user.png', BLUE, ''), TOOLS_ROW]
 COUNT = 'Window(Home).Property(KodiIOS.SetupCount)'
 
 
@@ -216,7 +216,8 @@ def card_row(ident, y, w, h, spec, first, nav, tile=56, x0=32):
         out += p.image(0, y, w, 1, p.MEDIA + 'white.png', '24EBEBF5', '<visible>!Control.HasFocus(%d)</visible>' % ident)
     ty = y + (h - tile) // 2
     tx = x0 + tile + 26
-    out += p.surface(x0, ty, tile, tile, 'tile84.png', tint, 14) + p.icon(x0 + 13, ty + 13, tile - 26, glyph, p.WHITE)
+    g = tile * 5 // 8                                     # the glyph fills the tile as on the board
+    out += p.surface(x0, ty, tile, tile, 'tile84.png', tint, 21) + p.icon(x0 + (tile - g) // 2, ty + (tile - g) // 2, g, glyph, p.WHITE)
     out += p.label(tx, y + 8, w - tx - 80, 42, label, 'wd_action', p.WHITE, 'left', '<scroll>false</scroll>')
     out += p.label(tx, y + 46, w - tx - 80, 32, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
     out += p.icon(w - 48, y + (h - 22) // 2, 22, 'chevron-right.png', p.GREY)
@@ -260,7 +261,7 @@ def left_column(ids):
     # Search: a pill that opens the Settings search window.
     inner = button(SEARCH_ID, 0, 0, w, SEARCH_H, SEARCH, nav(SEARCH_ID, '<onup>%d</onup>' % BACK, '<ondown>%d</ondown>' % MASTER_ID))
     inner += p.surface(0, 0, w, SEARCH_H, 'round_s.png', p.SURFACE, SEARCH_H // 2) + rim(SEARCH_ID, 0, 0, w, SEARCH_H, SEARCH_H // 2)
-    inner += p.icon(28, (SEARCH_H - 24) // 2, 24, 'magnifying-glass.png', p.GREY)
+    inner += p.icon(26, (SEARCH_H - 30) // 2, 30, 'magnifying-glass.png', p.GREY)
     inner += p.label(70, 0, w - 100, SEARCH_H, 'Search', 'wd_body', p.GREY, 'left', '<aligny>center</aligny>')
     out += group(0, 0, w, SEARCH_H, inner)
     # The master user: the Accounts page (Trakt, Drive, Elementum and the rest).
@@ -268,7 +269,7 @@ def left_column(ids):
     down = by_count('ondown', lambda v: setup_id(v, 1) if v else PROFILES_ID)
     inner = button(MASTER_ID, 0, 0, w, MASTER_H, action, nav(MASTER_ID, '<onup>%d</onup>' % SEARCH_ID, down))
     inner += p.surface(0, 0, w, MASTER_H, 'round_s.png', p.SURFACE, CARD_R) + rim(MASTER_ID, 0, 0, w, MASTER_H, CARD_R)
-    inner += p.surface(28, 26, 92, 92, 'round.png', AVATAR) + p.icon(28 + 24, 26 + 22, 44, 'user.png', 'FF3A2A8C')
+    inner += p.surface(28, 26, 92, 92, 'pill_96.png', AVATAR, 46) + p.icon(28 + 20, 26 + 18, 52, 'user.png', 'FF3A2A8C')   # a circle (a pill as wide as it is tall)
     inner += p.label(144, 32, w - 220, 46, '[B]%s[/B]' % name, 'wd_heading', p.WHITE, 'left', '<scroll>false</scroll>')
     inner += p.label(144, 80, w - 220, 32, text, 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
     inner += p.icon(w - 48, (MASTER_H - 22) // 2, 22, 'chevron-right.png', p.GREY)
@@ -291,9 +292,9 @@ def left_column(ids):
             path = 'String.StartsWith(Window(Home).Property(KodiIOS.Setup.%d.icon),special://)' % k
             ty = y + (SETUP_ROW - 56) // 2
             inner += p.image(28, ty, 56, 56, p.MEDIA + icon, 'FFFFFFFF', '<visible>%s</visible>' % brand)
-            inner += p.surface(28, ty, 56, 56, 'tile84.png', P('tint', k), 14, '<visible>!%s</visible>' % brand)
-            inner += p.image(28 + 13, ty + 13, 30, 30, icon, p.WHITE, '<visible>%s</visible>' % path, '>keep')
-            inner += p.image(28 + 13, ty + 13, 30, 30, p.ICONS + icon, p.WHITE, '<visible>!%s + !%s</visible>' % (brand, path), '>keep')
+            inner += p.surface(28, ty, 56, 56, 'tile84.png', P('tint', k), 21, '<visible>!%s</visible>' % brand)
+            inner += p.image(28 + 11, ty + 11, 34, 34, icon, p.WHITE, '<visible>%s</visible>' % path, '>keep')
+            inner += p.image(28 + 11, ty + 11, 34, 34, p.ICONS + icon, p.WHITE, '<visible>!%s + !%s</visible>' % (brand, path), '>keep')
             inner += p.label(112, y + 10, w - 180, 40, P("name", k), 'wd_action', p.WHITE, 'left', '<scroll>false</scroll>')
             inner += p.label(112, y + 50, w - 180, 32, P("sub", k), 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
             inner += p.icon(w - 48, y + (SETUP_ROW - 22) // 2, 22, 'chevron-right.png', p.GREY)
