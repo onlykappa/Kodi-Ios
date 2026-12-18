@@ -582,6 +582,21 @@ class DesktopShowPage(unittest.TestCase):
         for c in waiting:            # drawn clear, never hidden: a hidden child of the grouplist would move the page under it
             self.assertNotIn('Container.IsUpdating', ' '.join(v.text or '' for v in c.findall('visible')))
 
+    def test_the_rows_below_the_episodes_fetch_even_when_they_start_empty(self):
+        shared = ET.fromstring(self.show.p.video_nav('<window/>'))
+        rows = self.show.below()
+        for n, (key, _) in enumerate(self.show.SHOW_ROWS):
+            fetcher = self.show.row_fetchers()[n]
+            self.assertEqual(fetcher.get('id'), str(self.show.FETCH_ID + n))
+            self.assertEqual(fetcher.findtext('content'), '$VAR[Windows_Show_%s]' % key)
+            self.assertLess(int(fetcher.findtext('left')), 0)
+            group_visible = rows[n].findtext('visible')
+            self.assertIn('Integer.IsGreater(Container(%d).NumItems,0)' % (self.show.FETCH_ID + n), group_visible)
+
+    def test_the_rows_below_show_on_the_last_episode_without_a_wrapping_list_item(self):
+        self.assertIn('Integer.IsEqual(Container(60).CurrentItem,Container(60).NumItems)', self.show.LATE)
+        self.assertNotIn('ListItem(1)', self.show.LATE)      # wraps to the first episode on the last one
+
     def test_the_episodes_of_the_show_before_are_never_drawn_while_a_new_show_loads(self):
         shared = ET.fromstring(self.show.p.video_nav('<window/>'))
         episodes = self.show.find(self.show.show_list(shared), 60)

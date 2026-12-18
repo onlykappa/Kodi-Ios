@@ -90,7 +90,26 @@ def title_setting(key):
     return next(r[3] for r in p.INFO_ROWS if r[0] == key)
 
 
-LATE = ' | '.join('Control.HasFocus(%d)' % (5301 + n) for n in range(4)) + ' | String.IsEmpty(Container(60).ListItem(1).Title)'
+# On the last episode. Not String.IsEmpty(Container(60).ListItem(1).Title): ListItem(1) wraps round to the first episode on the last one (PC 2026-12-18, Squid Game
+# episode 9 read 'Red Light, Green Light'), so the rows below never showed, Down from the last episode found nothing to focus and Kodi's fallback threw
+# focus to the season list 50 and the page back to its top (owner: "scrolling was a little weird").
+LATE = ' | '.join('Control.HasFocus(%d)' % (5301 + n) for n in range(4)) + ' | Integer.IsEqual(Container(60).CurrentItem,Container(60).NumItems)'
+
+
+FETCH_ID = 9531          # 9531 + n: an off-screen copy of row SHOW_ID + n (row_fetchers)
+
+
+def row_fetchers():
+    """PC 2026-12-18 (Squid Game, C.I.D.: Starring, Crew, More Like This and Videos held 0 items on every show): a row is shown only when it has items or is
+    loading, and Kodi does not process a hidden list, so a row that starts empty (the show's TMDb id arrives after the page opens) never fetched. These 1 x 1
+    lists sit off screen outside the page's scroller, always processed while a show page is open, with the same sources; a row is shown once its copy has
+    items, and then fetches its own (TMDb Helper answers it from its cache)."""
+    out = []
+    for n, (key, _) in enumerate(SHOW_ROWS):
+        out.append(ET.fromstring('<control type="list" id="%d"><left>-60</left><top>-60</top><width>1</width><height>1</height><visible>Container.Content(seasons)</visible>'
+                                 '<itemlayout width="1" height="1" /><focusedlayout width="1" height="1" /><content target="videos">$VAR[Windows_Show_%s]</content></control>'
+                                 % (FETCH_ID + n, key)))
+    return out
 
 
 def late_rows(xml, ident):
@@ -98,7 +117,8 @@ def late_rows(xml, ident):
     screen, and these four rows hold a dozen masked pictures each. A row with items is drawn only while the cursor is on one of them or on the last episode (the way down to them);
     while it loads it is drawn as before, and its items stay in memory. Measured with the rows left out: 47-54 frames a second."""
     old = '[Integer.IsGreater(Container(%d).NumItems,0) | Container(%d).IsUpdating]' % (ident, ident)
-    new = '[[Integer.IsGreater(Container(%d).NumItems,0) + [%s]] | Container(%d).IsUpdating]' % (ident, LATE, ident)
+    fetched = '[Integer.IsGreater(Container(%d).NumItems,0) + Integer.IsEqual(Container(%d).NumItems,0)]' % (FETCH_ID + ident - SHOW_ID, ident)   # row_fetchers
+    new = '[[Integer.IsGreater(Container(%d).NumItems,0) + [%s]] | Container(%d).IsUpdating | %s]' % (ident, LATE, ident, fetched)
     return xml.replace(old, new, 1)
 
 
@@ -439,6 +459,7 @@ def place(page_xml):
     column[list(column).index(old)] = new
     add_cover(root, new)
     root.find('controls').append(mouse_door())
+    root.find('controls').extend(row_fetchers())
     add_bars(root)
     return ET.tostring(root, encoding='unicode')
 
