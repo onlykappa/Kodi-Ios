@@ -68,6 +68,13 @@ def league_title(game):
 def grouped(games):
     """The games with each league's games together, the leagues in the order their first game appears (the provider lists the games closest to the end first, DEC-055,
     so the league with the nearest finish leads, as in the owner-approved mockup of 2026-12-08); the order inside a league is kept."""
+    if os.name == 'nt':
+        # Desktop: the cursor sits on a row, so the order must not change as clocks run or sources arrive. Leagues by their earliest start, games by start then id.
+        first = {}
+        for game in games:
+            league = game.get('league')
+            first[league] = min(first.get(league, game.get('start') or 0), game.get('start') or 0)
+        return sorted(games, key=lambda game: (first[game.get('league')], str(game.get('league')), game.get('start') or 0, str(game.get('id'))))
     order = {}
     for game in games:
         order.setdefault(game.get('league'), len(order))
