@@ -29,7 +29,7 @@ class Fit(unittest.TestCase):
         kodi.getCondVisibility.return_value = True
         kodi.getInfoLabel.side_effect = lambda label: '12' if label.endswith('NumItems') else 'season-two'
         episode_fit.fit_once(kodi, window, ('season-one', 1), Mock())
-        window.return_value.getControl.return_value.setHeight.assert_called_once_with(12 * 232)
+        window.return_value.getControl.return_value.setHeight.assert_called_once_with(min(12 * 232, episode_fit.TALL_LIST))
 
     def test_other_pages_never_access_video_controls(self):
         kodi, window = Mock(), Mock()
@@ -64,7 +64,7 @@ class Fit(unittest.TestCase):
         kodi.getInfoLabel.side_effect = lambda label: '7' if label.endswith('NumItems') else 'anticipated'
         episode_fit.fit_once(kodi, window, None, Mock())
         window.return_value.getControl.assert_called_once_with(52)
-        window.return_value.getControl.return_value.setHeight.assert_called_once_with(7 * 232)
+        window.return_value.getControl.return_value.setHeight.assert_called_once_with(min(7 * 232, episode_fit.TALL_LIST))
 
 
 class Cap(unittest.TestCase):
@@ -73,7 +73,7 @@ class Cap(unittest.TestCase):
         kodi.getCondVisibility.return_value = True
         kodi.getInfoLabel.side_effect = lambda label: '830' if label.endswith('NumItems') else 'doraemon'
         episode_fit.fit_once(kodi, window, None, Mock())
-        window.return_value.getControl.return_value.setHeight.assert_called_once_with(3000)
+        window.return_value.getControl.return_value.setHeight.assert_called_once_with(episode_fit.TALL_LIST)
 
     def test_the_cap_matches_the_generated_page(self):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/ui'))

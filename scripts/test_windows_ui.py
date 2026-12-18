@@ -327,7 +327,7 @@ class TapTargets(unittest.TestCase):
         self.assertIn('SetFocus(9001),00:03', loads)
         self.assertIn('SetFocus(9002),00:04', loads)
         self.assertLess(int(nodes['52'].findtext('height')), 1080)      # slack for the grouplist's whole-child mouse rule
-        self.assertGreater(int(nodes['60'].findtext('height')), 1080)   # owner 2026-12-15: the episodes are one tall list, the page scrolls as one
+        self.assertLess(int(nodes['60'].findtext('height')), 1080)   # the whole list fits the window (928, four rows): Kodi showed the bottom of a taller list whenever it took focus; longer seasons scroll inside the list
         self.assertEqual(nodes['9900'].findtext('width'), '1920')
 
     def test_show_page_starts_at_its_top_and_lists_fit(self):

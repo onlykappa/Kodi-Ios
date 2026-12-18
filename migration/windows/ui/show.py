@@ -343,7 +343,7 @@ def mouse_door():
 BARS = ((9900, 9990), (51, 9991), (53, 9992))     # (scrolling control, its scroll bar)
 # Owner 2026-12-15 ("one smooth page"): the episodes are one tall list inside the page's scroller, so the page scrolls as a whole (title block, season chips, every episode) and the bar
 # follows the page. A list that scrolled inside the page left the title block and the bar separate from the episodes.
-TALL_LIST = 3000
+TALL_LIST = 928        # four rows (4 x 232): a list taller than the window made Kodi scroll the page to the list's bottom whenever it took focus (mouse or key), hiding the selected first row; at 928 the whole list fits, the first rows show, and longer seasons scroll inside the list (episode_fit.py sets the same cap)
 
 
 def scroll_bar(ident, visible):
