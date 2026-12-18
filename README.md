@@ -16,25 +16,40 @@ A customized Kodi 21.3 with its own skin for each screen: a portrait, touch-firs
 ![Status](https://img.shields.io/badge/status-beta-bf8700)
 ![Windows](https://img.shields.io/badge/Windows-test_builds-bf8700)
 
-[**Download**](https://github.com/onlykappa/Kodi-Reimagined/releases) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
+[**Download**](https://github.com/onlykappa/Kodi-Reimagined/releases) · [iPhone](#-iphone) · [Windows](#-windows) · [Install](#install) · [Streaming](#streaming) · [Downloading](#downloading) · [Live TV](#live-tv) · [Sports](#sports) · [FAQ](#faq-and-troubleshooting) · [Report a bug](#reporting-a-bug) · [Your responsibility](#your-content-your-responsibility)
 
 <table>
 <tr>
-<td align="center" width="25%"><img src="docs/images/home.png" width="190" alt="Home"><br><sub><b>Home</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/live.png" width="190" alt="Live TV"><br><sub><b>Live TV</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/sports.png" width="190" alt="Sports"><br><sub><b>Sports</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/library.png" width="190" alt="Library"><br><sub><b>Library</b></sub></td>
+<td align="center" width="50%"><h3>📱 iPhone</h3><sub>Portrait. Touch first. Native tab bar.</sub></td>
+<td align="center" width="50%"><h3>🖥️ Windows</h3><sub>Wide. Mouse and keyboard. Test builds.</sub></td>
+</tr>
+</table>
+
+### 📱 iPhone
+
+<table>
+<tr>
+<td align="center" width="25%"><img src="docs/images/home.png" width="190" alt="iPhone Home"><br><sub><b>Home</b></sub></td>
+<td align="center" width="25%"><img src="docs/images/live.png" width="190" alt="iPhone Live TV"><br><sub><b>Live TV</b></sub></td>
+<td align="center" width="25%"><img src="docs/images/sports.png" width="190" alt="iPhone Sports"><br><sub><b>Sports</b></sub></td>
+<td align="center" width="25%"><img src="docs/images/library.png" width="190" alt="iPhone Library"><br><sub><b>Library</b></sub></td>
 </tr>
 </table>
 
 <sub>iPhone: the project's approved design mockups, not device screenshots.</sub>
 
+### 🖥️ Windows
+
 <table>
 <tr>
-<td align="center" width="25%"><img src="docs/images/win/live-for-you.png" width="300" alt="Windows Live TV"><br><sub><b>Windows: Live TV</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/win/sports-live-now.png" width="300" alt="Windows Sports, Live Now"><br><sub><b>Windows: Sports</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/win/movie-details.png" width="300" alt="Windows movie page"><br><sub><b>Windows: Movie page</b></sub></td>
-<td align="center" width="25%"><img src="docs/images/win/show-page.png" width="300" alt="Windows show page"><br><sub><b>Windows: Show page</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/live-for-you.png" width="380" alt="Windows Live TV"><br><sub><b>Live TV</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/sports-live-now.png" width="380" alt="Windows Sports, Live Now"><br><sub><b>Sports: Live Now</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/sports-game.png" width="380" alt="Windows Sports game page"><br><sub><b>Sports: game page</b></sub></td>
+</tr>
+<tr>
+<td align="center" width="33%"><img src="docs/images/win/movie-details.png" width="380" alt="Windows movie page"><br><sub><b>Movie page</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/show-page.png" width="380" alt="Windows show page"><br><sub><b>Show page</b></sub></td>
+<td align="center" width="33%"><img src="docs/images/win/settings-windows.png" width="380" alt="Windows Settings"><br><sub><b>Settings</b></sub></td>
 </tr>
 </table>
 
@@ -52,6 +67,17 @@ Four things are at the heart of the app:
 | **Downloading** | Save titles to your Google Drive library, or to the phone's Files if you skip Drive. Library shows what is ready, being prepared and uploading now. |
 | **Live TV** | Works out of the box, no account. Free channels from Pluto, Plex, Samsung, Roku, Tubi and more in one list, with automatic fallback to another source. |
 | **Sports** | Works out of the box, no account. Live and upcoming games from ESPN, a page per game with its sources, reminders and league filters. |
+
+### iPhone and Windows side by side
+
+| | iPhone | Windows |
+| --- | --- | --- |
+| **Layout** | Portrait, touch first, native tab bar | Wide, mouse and keyboard, a top bar with Home, Movies, Live, TV, Library, Search |
+| **Streaming and downloading** | Pick a title, choose how to watch, save to Google Drive or Files | Same flow on a wide page: click to play, right-click for the menu, Details for the full page |
+| **Live TV** | Free channels in one list, with automatic fallback | A one-page Live tab: Continue watching, Quick switch, Your channels, categories |
+| **Sports** | Live now, Upcoming, Leagues, a page per game | Live Now, a game page with the best sources, an All sources pop-up, Leagues and Upcoming |
+| **AirPlay** | Cast to the TV from the player | On hold |
+| **Get it** | Unsigned IPA, install with SideStore | Installer or portable zip (test builds) |
 
 And the rest:
 
