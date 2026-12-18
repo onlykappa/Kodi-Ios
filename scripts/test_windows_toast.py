@@ -1,6 +1,7 @@
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/resources/lib'))
@@ -22,7 +23,8 @@ class Toast(unittest.TestCase):
         self.assertEqual(seen['cmd'][0], 'powershell')
 
     def test_nothing_runs_off_windows_without_a_stand_in(self):
-        self.assertFalse(wt.post('a', 'b'))
+        with patch('os.name', 'posix'):       # on a Windows host it does run, so the test says what it means
+            self.assertFalse(wt.post('a', 'b'))
 
     def test_kept_notices_are_due_once_and_late_ones_dropped(self):
         folder = tempfile.mkdtemp()

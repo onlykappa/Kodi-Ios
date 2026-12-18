@@ -67,11 +67,12 @@ class IosOnlyHelpersDegrade(unittest.TestCase):
         import native_notify
         native_notify.use(None)
         fake = type('V', (), {'translatePath': staticmethod(lambda p: WINDOWS_HOME)})
-        self.assertIsNone(native_notify.library(fake))
-        self.assertFalse(native_notify.available())
-        self.assertFalse(native_notify.send('Title', 'Text'))
-        self.assertIsNone(native_notify.status())
-        self.assertFalse(native_notify.cancel('x'))
+        with patch('os.name', 'posix'):       # the helper library is iOS-only: off Windows nothing is available
+            self.assertIsNone(native_notify.library(fake))
+            self.assertFalse(native_notify.available())
+            self.assertFalse(native_notify.send('Title', 'Text'))
+            self.assertIsNone(native_notify.status())
+            self.assertFalse(native_notify.cancel('x'))
 
     def test_free_space_uses_the_operating_system(self):
         import phone_space

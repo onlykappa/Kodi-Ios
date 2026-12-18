@@ -96,7 +96,7 @@ class Card(unittest.TestCase):
         o,_=self.make();shown={}
         o.window=NS(setProperty=lambda k,v:shown.__setitem__(k,v),setFocusId=lambda i:shown.__setitem__('focus',i),close=lambda:None)
         o.dismissed.set();self.assertTrue(o.fail(wait=1))
-        self.assertEqual((shown['failed'],shown['stage'],shown['sub'],shown['focus']),('1',op.FAILED_STAGE,op.FAILED_SUB,pg.BACK))
+        self.assertEqual((shown['failed'],shown['stage'],shown['sub'],shown['focus']),('1',op.FAILED_STAGE,op.FAILED_SUB,op.LOOK if __import__('os').name=='nt' else pg.BACK))   # Windows focuses Look again first (WIN-145, board C)
         self.assertTrue(o.failed)
     def test_a_cancelled_or_closed_card_is_not_shown_as_failed(self):
         o,_=self.make();o.window=NS(setProperty=lambda k,v:None,close=lambda:None);o.cancelled=True;self.assertFalse(o.fail(wait=0))

@@ -2,6 +2,7 @@
 import sys
 import tempfile
 import unittest
+import os
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -28,7 +29,7 @@ class Logos(unittest.TestCase):
             return PNG
         with tempfile.TemporaryDirectory() as profile:
             first = sl.fetch(profile, 'NFL', get)
-            self.assertTrue(first.endswith('sports-logos/NFL.png') and Path(first).read_bytes() == PNG)
+            self.assertTrue(Path(first).parts[-2:] == ('sports-logos', 'NFL-s.png' if os.name == 'nt' else 'NFL.png') and Path(first).read_bytes() == PNG)
             self.assertEqual(sl.fetch(profile, 'NFL', get), first)
             self.assertEqual(len(calls), 1)
             self.assertEqual(sl.cached(profile, 'NFL'), first)
