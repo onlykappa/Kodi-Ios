@@ -123,10 +123,12 @@ def source_row(n, row_id, play_id, cond='', x0=M, w=LW):
     best = SHOWN % (key + 'best', 'true')
     b = p.image(x0, 4, w, ROW_H - 8, p.MEDIA + 'row_only.png', p.SURFACE, border=43)
     b += u.tap(p, row_id, x0, 0, w, ROW_H)
-    b += ('<control type="grouplist"><left>%d</left><top>12</top><width>300</width><height>44</height><orientation>horizontal</orientation><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords>'
-          '<control type="label"><width max="220">auto</width><height>44</height><font>wd_action</font><textcolor>%s</textcolor><aligny>center</aligny><label>%s</label><scroll>false</scroll></control>'
-          '<control type="label"><width>50</width><height>44</height><font>wd_button</font><textcolor>%s</textcolor><aligny>center</aligny><label>HD</label><scroll>false</scroll>'
-          '<visible>%s</visible></control></control>') % (x0 + 28, p.WHITE, u.P(key + 'title'), p.GREEN, u.has(key + 'hd'))
+    title = ('<control type="grouplist"><left>%d</left><top>%d</top><width>322</width><height>44</height><orientation>horizontal</orientation><itemgap>14</itemgap><usecontrolcoords>true</usecontrolcoords><visible>%s</visible>'
+             '<control type="label"><width max="260">auto</width><height>44</height><font>wd_action</font><textcolor>' + p.WHITE + '</textcolor><aligny>center</aligny><label>' + u.P(key + 'title') + '</label><scroll>false</scroll></control>'
+             '<control type="label"><width>50</width><height>44</height><font>wd_button</font><textcolor>' + p.GREEN + '</textcolor><aligny>center</aligny><label>HD</label><scroll>false</scroll>'
+             '<visible>' + u.has(key + 'hd') + '</visible></control></control>')
+    # the picture size sits at the top with "N watching" under it, and is centred in the row when the count is not known (a lone title hung high)
+    b += title % (x0 + 28, 12, u.has(key + 'watch')) + title % (x0 + 28, (ROW_H - 44) // 2, u.neg(u.has(key + 'watch')))
     b += u.text(p, x0 + 28, ROW_H - 44, 330, 34, u.P(key + 'watch'), 'wd_caption', p.GREY)   # room for "1,204 watching"; omitted when the count is not known
     sx = x0 + 350
     for level in (1, 2, 3):
@@ -134,13 +136,13 @@ def source_row(n, row_id, play_id, cond='', x0=M, w=LW):
             lit = page.BAR_TONES[level] if i < level else '33EBEBF5'
             h = page.BAR_HEIGHTS[i] * 30 // 32
             b += page.upright(p, sx + i * 13, (ROW_H - 30) // 2 + 30 - h, 8, h, lit, '%s + String.IsEqual(Window().Property(%sbars),%d)' % (ready, key, level))
-    b += u.text(p, sx + 52, 0, 200, ROW_H, u.P(key + 'speed'), 'wd_body', p.GREY).replace('</control>', '<visible>%s</visible></control>' % ready, 1)
+    b += u.text(p, sx + 52, 0, 200, ROW_H, u.P(key + 'speed'), 'wd_body', 'FFD1D1D6').replace('</control>', '<visible>%s</visible></control>' % ready, 1)
     b += u.text(p, sx, 0, 260, ROW_H, 'Measuring speed\u2026', 'wd_caption', p.GREY).replace('</control>', '<visible>[%s | %s]</visible></control>' % (checking, waiting), 1)
     b += u.text(p, sx, 0, 260, ROW_H, 'Did not start', 'wd_caption', p.GREY).replace('</control>', '<visible>%s</visible></control>' % dead, 1)
     right, disc = x0 + w - 24, 72
     cw = 140
     b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Best', 'FF16324F', p.ACCENT, '%s + %s' % (ready, best))
-    b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Also good', 'FF3A3A3C', p.GREY, '%s + !%s' % (ready, best))
+    b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Also good', 'FF3A3A3C', 'FFD1D1D6', '%s + !%s' % (ready, best))
     b += chip(right - disc - 16 - cw, (ROW_H - 38) // 2, cw, 'Checking\u2026', 'FF16324F', p.ACCENT, '[%s | %s]' % (checking, waiting))
     y = (ROW_H - disc) // 2
     b += p.image(right - disc, y, disc, disc, p.MEDIA + 'dot.png', '2EEBEBF5', '<visible>%s + !%s</visible>' % (ready, best))
@@ -158,7 +160,7 @@ def source_row(n, row_id, play_id, cond='', x0=M, w=LW):
 
 def sources_block():
     """Sources on the page: the three best, then "Show all N sources" (which opens the whole list over the page); the ones that did not start are noted under it."""
-    head = u.text(p, M + 8, 14, 400, 50, 'Sources', 'wd_heading', p.WHITE) + u.text(p, M + 400, 18, LW - 400 - 8, 44, u.P('sources.head'), 'wd_body', p.GREY, 'right')
+    head = u.text(p, M + 8, 14, 400, 50, 'Sources', 'wd_heading', p.WHITE) + u.text(p, M + 400, 18, LW - 400 - 8, 44, u.P('sources.head'), 'wd_body', 'FFAEAEB2', 'right')
     ready_live = STATE('ready') + ' + ' + LIVE
     out = grp(76, head, ready_live)
     track = p.image(M, 6, LW, 8, p.MEDIA + 'white.png', '33EBEBF5')
