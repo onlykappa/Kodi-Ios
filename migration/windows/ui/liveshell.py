@@ -178,6 +178,13 @@ def place(page_xml, home_xml=None):
     nav = list(ET.fromstring('<g>%s</g>' % home.top_nav('live', TABS)))
     rings = header.rings(home_xml, TABS, home.NAV_BASE + len(home.p.ios_tabs.ALL) - 1) if home_xml else []
     for node in nav + rings:
+        for ctl in node.iter('control'):
+            clicks = ctl.findall('onclick')
+            first = next((c for c in clicks if 'ActivateWindow(' in (c.text or '')), None)
+            if first is not None:                                  # the Live page is a window of its own that holds the screen: close it, then open the other page
+                shut = ET.Element('onclick')
+                shut.text = 'Close'
+                ctl.insert(list(ctl).index(first), shut)
         column.append(node)
     marker = ET.Comment('windows-live-shell')
     controls.insert(0, marker)

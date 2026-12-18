@@ -1740,6 +1740,14 @@ class LiveShell(unittest.TestCase):
         self.assertEqual(self.ctl(9301).findtext('onclick'), 'ClearProperty(Portrait.Tab,home)')
         self.assertTrue(all(i.findtext('ondown') == '9210' for i in ids))
 
+    def test_pills_that_open_another_window_close_the_live_page_first(self):
+        for ident in range(9301, 9307):
+            if ident == liveshell.NAV_LIVE:
+                continue
+            clicks = [c.text for c in self.ctl(ident).findall('onclick')]
+            at = next(n for n, c in enumerate(clicks) if 'ActivateWindow(' in c)
+            self.assertEqual(clicks[at - 1], 'Close', (ident, clicks))
+
     def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
         quick = self.ctl(liveshell.QUICK)
         self.assertIsNotNone(quick)
