@@ -63,6 +63,9 @@ class DesktopHome(unittest.TestCase):
             fade = column.find('animation')
             self.assertEqual((fade.get('effect'), fade.get('end')), ('fade', '0'))
             self.assertIn('!String.IsEqual(Window(Home).Property(Portrait.Tab),%s)' % tab, fade.get('condition'))
+            self.assertIn('Property(Portrait.Tab),%s' % tab, column.findtext('enable'))      # no click, no focus while it only warms up
+        self.assertIn('String.IsEmpty(Window(Home).Property(Portrait.Warmed))', x)       # once per start
+        self.assertIn('SetProperty(Portrait.Warmed,1,home)', x)
         home = next(n for n in root.iter('control') if n.get('id') == '9000')
         self.assertNotIn('Portrait.Warm', home.findtext('visible'))
         self.assertIn('AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),%s,silent)' % ui.WARM_TIME, x)

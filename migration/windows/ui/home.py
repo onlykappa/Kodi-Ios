@@ -214,8 +214,10 @@ def seen(ident):
 # unless the window is coming back from a stream (the stop refresh would then load every hidden row, owner 2026-12-15; tab_rows.py and the tab click mark them after that).
 SEEN_ON_LOAD = ''.join('<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">SetProperty(Portrait.Seen.%s,1,home)</onload>' % k
                        for k in ('movies', 'tv'))
-SEEN_ON_LOAD += ('<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">SetProperty(Portrait.Warm,1,home)</onload>'
-                 '<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),%s,silent)</onload>' % '00:06')   # = WARM_TIME
+ONCE = '!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd) + String.IsEmpty(Window(Home).Property(Portrait.Warmed))'   # once per start, never after a stream
+SEEN_ON_LOAD += ('<onload condition="%s">SetProperty(Portrait.Warm,1,home)</onload>' % ONCE +
+                 '<onload condition="%s">AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),00:06,silent)</onload>' % ONCE +   # = WARM_TIME
+                 '<onload condition="%s">SetProperty(Portrait.Warmed,1,home)</onload>' % ONCE)
 WARM_TIME = '00:06'        # (SEEN_ON_LOAD above uses the same literal) how long Home keeps the Movies and TV columns processed (drawn transparent) after it loads, so their rows fetch before a tab is opened
 
 
@@ -228,7 +230,9 @@ def warm(key):
 def unseen(key):
     if key == 'home':
         return ''
-    return '<animation effect="fade" start="100" end="0" time="0" condition="!String.IsEqual(Window(Home).Property(Portrait.Tab),%s)">Conditional</animation>' % key
+    shown = 'String.IsEqual(Window(Home).Property(Portrait.Tab),%s)' % key
+    # Disabled while it only warms up: it takes no click and no focus, Home's own rows and buttons work from the first frame.
+    return '<enable>%s</enable><animation effect="fade" start="100" end="0" time="0" condition="!%s">Conditional</animation>' % (shown, shown)
 
 
 LOAD_WINDOW = '00:03'      # how long a tab's empty rows stay shown after its first open, so each can fetch its source
