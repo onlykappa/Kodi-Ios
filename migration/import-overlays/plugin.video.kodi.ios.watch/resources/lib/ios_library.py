@@ -96,10 +96,22 @@ def prefetch_copy(path,xbmcvfs=None,ask=None,at=None):
   if not port.isdigit():return False
   if ask is None:
    boot_path(xbmcvfs);import drive_proxy;ask=drive_proxy.ask_prefetch
-  args=(int(port),file_id)
-  threading.Thread(target=ask,args=args,kwargs={'at':at} if at else {},daemon=True).start()
+  args=(int(port),file_id);kwargs={'at':at} if at else {}
+  listing=LISTING[0]
+  if os.name=='nt' and listing is not None:
+   # PC only (2026-12-18): the first open of a downloaded show's season took 3.39 s while the proxy's prefetch reads ran in the same Python
+   # (one shared lock for every add-on): asked while a Library page is being listed, the reads start once that listing is handed to Kodi,
+   # plus PC_PREFETCH_AFTER. Asked from anywhere else, or on the phone, they start at once as before.
+   target,after,most=ask,PC_PREFETCH_AFTER,PC_PREFETCH_WAIT
+   def ask(*a,**k):
+    listing.wait(most);time.sleep(after);return target(*a,**k)
+  threading.Thread(target=ask,args=args,kwargs=kwargs,daemon=True).start()
   return True
  except Exception:return False
+
+PC_PREFETCH_AFTER=1.0     # seconds after the listing before a PC prefetch starts
+PC_PREFETCH_WAIT=10.0     # at most this long waiting for the listing
+LISTING=[None]            # the Event of the Library listing being built now (_directory), else None
 
 def live_proxy_port(xbmc,xbmcgui,xbmcvfs):
  """The app's Drive proxy port as a string, or '' when it does not answer (ISSUE-355)."""
@@ -600,8 +612,11 @@ def directory(handle,params):
  # Build 192 (owner: "pressing movies under library takes a few seconds"): how long a Library page took, in kodi.log.
  import time as _time
  started=_time.monotonic()
+ import threading
+ listing=LISTING[0]=threading.Event()
  try:return _directory(handle,params)
  finally:
+  listing.set();LISTING[0]=None    # the PC's prefetches asked during the listing (prefetch_copy) start now
   try:
    import xbmc
    xbmc.log('Kodi iOS Library: %s page in %.2f s'%(params.get('type','?'),_time.monotonic()-started),xbmc.LOGINFO)
