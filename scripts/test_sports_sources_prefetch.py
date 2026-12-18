@@ -1,3 +1,4 @@
+import os
 """Sources for live games are looked for before anyone presses check (owner, 2026-11-20)."""
 import sys,unittest
 from pathlib import Path
@@ -72,6 +73,10 @@ class BackToBack(unittest.TestCase):
         p=Prefetch.make(Prefetch(),[dict(game('x',10),league='EPL'),dict(game('n',500),league='NBA'),dict(game('f',900),league='NFL'),dict(game('o',5),league='ZZZ')])
         order=[p.tick(),p.tick(),p.tick(),p.tick()]
         self.assertEqual(order,['f','n','x','o'])
+    def test_the_game_the_person_is_looking_at_is_searched_first(self):
+        p=Prefetch.make(Prefetch(),[dict(game('x',10),league='NBA'),dict(game('n',500),league='NFL'),dict(game('z',900),league='ZZZ')])
+        p.priority=lambda:'z'
+        self.assertEqual([p.tick(),p.tick(),p.tick()],['z','n','x'])
     def test_after_a_search_the_next_game_is_searched_within_seconds_not_a_minute(self):
         ticks=[];clock={'n':0};provider=Provider([game('a',100),game('b',200),game('c',300)])
         class P:
@@ -83,7 +88,8 @@ class BackToBack(unittest.TestCase):
         def wait(step):
             clock['n']+=step;return clock['n']>40
         pf.watch(lambda:P(),lambda:False,wait,every=60,first=20,poke=lambda:False)
-        self.assertEqual(ticks[:3],[20,23,26])                      # a at 20 s, then b 3 s later, then c: all searched in the first half minute
+        step=1 if os.name=='nt' else 3   # Windows has no wait after a search (only the loop's own 1 s step)
+        self.assertEqual(ticks[:3],[20,20+step,20+2*step])                      # a at 20 s, then b 3 s later, then c: all searched in the first half minute
     def test_only_the_first_pass_is_back_to_back_a_repeat_search_keeps_the_minute(self):
         """Efficiency (owner: "if the parallel scan can be efficient to not take a lot of performance and heat"): games with no source are not scanned all day."""
         ticks=[];clock={'n':0};provider=Provider([game('a',100)])
@@ -99,7 +105,7 @@ class BackToBack(unittest.TestCase):
         try:pf.watch(lambda:P(),lambda:False,wait,every=60,first=20,poke=lambda:False)
         finally:pf.RETRY=original
         searched=[t for t in ticks if t>=20];self.assertEqual(searched[0],20)
-        gaps=[b-a for a,b in zip(searched,searched[1:])];self.assertEqual(gaps[0],3);self.assertTrue(all(g>=60 for g in gaps[1:]),gaps)   # after the first search every look waits the usual minute
+        gaps=[b-a for a,b in zip(searched,searched[1:])];self.assertEqual(gaps[0],1 if os.name=='nt' else 3);self.assertTrue(all(g>=60 for g in gaps[1:]),gaps)   # after the first search every look waits the usual minute
     def test_the_retry_for_a_game_without_a_source_is_five_minutes(self):
         self.assertEqual(pf.RETRY,300)
     def test_when_nothing_is_left_it_waits_the_usual_minute(self):

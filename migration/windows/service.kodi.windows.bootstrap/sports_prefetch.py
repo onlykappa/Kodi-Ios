@@ -46,12 +46,25 @@ def run(xbmc, xbmcgui, monitor, root, log):
                 return True
             return False
 
+        import sports_live_page as lp
+
+        def focused_game():
+            """The game under the cursor on Live Now (its search goes first), '' anywhere else."""
+            try:
+                control = int(xbmc.getInfoLabel('System.CurrentControlID') or 0)
+            except ValueError:
+                return ''
+            for first in (lp.SEARCH0, lp.CARD0):
+                if first <= control < first + lp.GAMES:
+                    return xbmc.getInfoLabel('Window.Property(g.%d.id)' % (control - first + 1))
+            return ''
+
         log('Kodi Windows sports prefetch: started')
         import threading
         import sports_measure
         import xbmcvfs
         measurer = sports_measure.Measurer(xbmc, xbmcgui, xbmcvfs, sports_provider.get, busy, lambda text: log('Kodi Windows ' + text))
-        shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not sports_presence.is_open(home), after=measurer.submit)
+        shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not sports_presence.is_open(home), after=measurer.submit, priority=focused_game)
         for number in range(1, PARALLEL):      # the extra loops start a few seconds apart so each finds a different game
             threading.Thread(target=sports_sources_prefetch.watch, name='kodi-windows-sports-prefetch-%d' % (number + 1), daemon=True,
                              args=(sports_provider.get, busy, monitor.waitForAbort, lambda text: log('Kodi Windows sports ' + text)),
