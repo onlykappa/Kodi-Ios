@@ -52,7 +52,7 @@ class LivePage(unittest.TestCase):
   self.assertIn('FF0A84FF',self.xml);self.assertNotIn('FFFF453A\'  ',self.xml)
   self.assertIn('!String.IsEmpty(ListItem.Property(bar))',self.xml)
  def test_every_page_property_is_set_by_the_controller(self):
-  src=(ROOT/'migration/bundled-bootstrap/live.py').read_text()
+  src=(ROOT/'migration/bundled-bootstrap/live.py').read_text(encoding='utf-8')
   used=set(re.findall(r'Window\(\)\.Property\(([a-z0-9.]+)\)',self.xml))
   skip={'solo','solo.title','sec.localpage','area.line','area.button','local.empty','local.empty.title','local.empty.text','local.empty.button','local.note.title','local.note.text','local.note.button'}
   for key in sorted(used-skip):
@@ -76,8 +76,8 @@ class EditPage(unittest.TestCase):
 
 class Controller(unittest.TestCase):
  def test_live_edit_is_a_registered_page_and_a_generated_window(self):
-  self.assertIn("'live_edit'",(ROOT/'migration/bundled-bootstrap/default.py').read_text())
-  self.assertIn('live_edit_page',(ROOT/'migration/bundled-bootstrap/resources/lib/portrait.py').read_text())
+  self.assertIn("'live_edit'",(ROOT/'migration/bundled-bootstrap/default.py').read_text(encoding='utf-8'))
+  self.assertIn('live_edit_page',(ROOT/'migration/bundled-bootstrap/resources/lib/portrait.py').read_text(encoding='utf-8'))
  def test_pack_and_category_rows_and_toggle(self):
   sys.path.insert(0,str(ROOT/'migration/bundled-bootstrap'))
   import live_edit,live_view as lv

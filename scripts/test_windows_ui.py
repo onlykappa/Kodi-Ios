@@ -1740,6 +1740,15 @@ class LiveShell(unittest.TestCase):
         self.assertEqual(self.ctl(9301).findtext('onclick'), 'ClearProperty(Portrait.Tab,home)')
         self.assertTrue(all(i.findtext('ondown') == '9210' for i in ids))
 
+    def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
+        quick = self.ctl(liveshell.QUICK)
+        self.assertIsNotNone(quick)
+        self.assertEqual(quick.findtext('onleft'), '9501')
+        self.assertEqual(self.ctl(9501).findtext('onright'), str(liveshell.QUICK))
+        self.assertGreaterEqual(int(quick.findtext('left')), 72 + liveshell.CARD_W)
+        self.assertLessEqual(int(quick.findtext('left')) + int(quick.findtext('width')), 1920 - 72)
+        self.assertEqual(self.text.count('id="%d"' % liveshell.QUICK), 1)
+
     def test_the_pages_own_controls_and_ids_are_kept(self):
         for ident in (9001, 9003, 9210, 9300):
             self.assertIsNotNone(self.ctl(ident), ident)

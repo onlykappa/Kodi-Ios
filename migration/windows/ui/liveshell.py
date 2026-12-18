@@ -91,6 +91,40 @@ def shrink_card(root, ident=9501, width=CARD_W, height=CARD_H, fonts=CARD_FONTS)
     _set(section, 'height', int(section.findtext('height')) - (old - height))
 
 
+QUICK = 9506
+QUICK_X = M + CARD_W + 56
+QUICK_W = 1920 - M - QUICK_X
+ROW = 113
+
+
+def _row(focused):
+    ring = ('<control type="image"><left>0</left><top>0</top><width>%d</width><height>%d</height><texture border="28" colordiffuse="%s">special://skin/extras/portrait/pill_72.png</texture></control>'
+            % (QUICK_W, ROW - 8, 'FF2C2C2E' if focused else 'FF1C1C1E'))
+    logo = ('<control type="image"><left>16</left><top>16</top><width>120</width><height>%d</height><aspectratio>keep</aspectratio><texture>$INFO[ListItem.Art(thumb)]</texture>'
+            '<visible>!String.IsEmpty(ListItem.Art(thumb))</visible></control>' % (ROW - 40))
+    name = ('<control type="label"><left>156</left><top>14</top><width>%d</width><height>40</height><font>wd_button</font><textcolor>FFFFFFFF</textcolor><label>$INFO[ListItem.Label]</label></control>'
+            % (QUICK_W - 190))
+    show = ('<control type="label"><left>156</left><top>54</top><width>%d</width><height>36</height><font>wd_caption</font><textcolor>99EBEBF5</textcolor><label>$INFO[ListItem.Label2]</label></control>'
+            % (QUICK_W - 190))
+    return ring + logo + name + show
+
+
+def quick_switch(root, ident=QUICK):
+    """Quick switch (design round 4): the last three channels as compact rows beside the Continue watching card."""
+    card = _ctl(root, 9501)
+    if card is None or _ctl(root, ident) is not None:
+        return
+    section = _parent(root, card)
+    lays = ''.join('<%s width="%d" height="%d">%s</%s>' % (tag, QUICK_W, ROW, _row(tag == 'focusedlayout'), tag) for tag in ('itemlayout', 'focusedlayout'))
+    xml = ('<control type="group"><control type="label"><left>%d</left><top>26</top><width>%d</width><height>70</height><font>wd_s_title</font><textcolor>FFFFFFFF</textcolor>'
+           '<label>Quick switch</label><visible>!String.IsEmpty(Window().Property(sec.quick))</visible></control>'
+           '<control type="list" id="%d"><left>%d</left><top>118</top><width>%d</width><height>%d</height><orientation>vertical</orientation><scrolltime>200</scrolltime>%s'
+           '<onleft>9501</onleft><onup>9501</onup><visible>!String.IsEmpty(Window().Property(sec.quick))</visible><content/></control></control>'
+           % (QUICK_X, QUICK_W, ident, QUICK_X, QUICK_W, ROW * 3, lays))
+    section.append(ET.fromstring(xml))
+    card.append(ET.fromstring('<onright>%d</onright>' % ident))
+
+
 def place(page_xml, home_xml=None):
     """The shell on the page (livetabs.place first). `home_xml` is the generated portrait Home page the rings are copied from; without it only the pills are added."""
     if 'windows-live-shell' in page_xml:
@@ -140,6 +174,7 @@ def place(page_xml, home_xml=None):
         edit.remove(node)
     ET.SubElement(edit, 'onleft').text = str(TABS)
     shrink_card(root)
+    quick_switch(root)
     nav = list(ET.fromstring('<g>%s</g>' % home.top_nav('live', TABS)))
     rings = header.rings(home_xml, TABS, home.NAV_BASE + len(home.p.ios_tabs.ALL) - 1) if home_xml else []
     for node in nav + rings:

@@ -23,7 +23,8 @@ BACK_KEYS = (9, 10, 92, 110)
 LONG = (101, 117)   # right click, context menu: a long press on the phone (iOS sends Back, 10, first; see favourites_page.onAction)
 ERROR = {'tab': 'foryou', 'state': 'error', 'sub': 'Not updated', 'err.title': 'Can’t load your playlist', 'err.text': 'The playlist link did not answer. Check the link, then try again.'}
 NONE = {'state': 'none', 'sub': '', 'none.title': 'No playlist yet', 'none.text': 'Add a playlist in Settings › Accounts to watch live channels.'}
-LISTS = ({lp.CONT, lp.FAVS, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.CAT0, lp.CAT0 + 7)))
+QUICK = 9506                   # Windows only: Quick switch, the last three channels (windows/ui/liveshell.py draws the list; the phone page has no such control)
+LISTS = ({lp.CONT, lp.FAVS, QUICK, lp.LOCAL_ALL, lp.CAT_ALL} | set(range(lp.LOC0, lp.LOC0 + 3)) | set(range(lp.CAT0, lp.CAT0 + 7)))
 STILL_MAX = 24     # most pictures fetched for one tab
 STILL_LIFE = 600   # seconds a still of a live channel is kept
 WAIT_ALT = 15    # seconds each other source of the same channel gets
@@ -201,6 +202,7 @@ def _walk(card, profile, xbmc, notify, xbmcgui=None, ring=None):
                 lt.mark_played(profile, {'id': card['key'], 'url': url})
                 live_health.record(profile, url, True)
                 lv.set_setting(profile, 'last', card['key'])
+                lv.set_setting(profile, 'recent', lv.push_recent(lv.get_setting(profile, 'recent', []), card['key']))
                 return 'played'
         if n == 0 and card.get('picked'):
             n += 1                       # the address itself was not tried yet, so nothing is recorded against it
@@ -483,6 +485,9 @@ def run(args):
             props['sec.cont'] = '1' if cont else ''
             props['cont.title'] = 'Continue watching'
             self.fill(lp.CONT, [cont] if cont else [])
+            recent = (data.get('recent') or []) if os.name == 'nt' else []
+            props['sec.quick'] = '1' if recent else ''
+            self.fill(QUICK, recent)
             favs = data['favs'][:4]
             props['sec.favs'] = '1' if favs else ''
             props['favs.title'] = 'Your channels'
