@@ -513,7 +513,7 @@ def run(args):
                 cards = data['cats'].get(key, [])
                 props['sec.cat.' + key] = '1' if cards else ''
                 props['cat.%s.title' % key] = lv.CAT_NAME[key]
-                self.fill(lp.CAT0 + k, cards[:2])
+                self.fill(lp.CAT0 + k, cards[:4 if os.name == 'nt' else 2])      # Windows: four across the wide page
             self.show(props)
 
         def local_note(self, area):

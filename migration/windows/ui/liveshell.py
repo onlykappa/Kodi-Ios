@@ -171,7 +171,7 @@ def search_icon(root, edit_group):
     """The search icon beside Edit (design round 4): it opens the channel chooser on All channels, where the search box is."""
     if _ctl(root, SEARCH) is not None:
         return
-    icon = ET.fromstring('<control type="image"><left>102</left><top>19</top><width>40</width><height>40</height><aspectratio>keep</aspectratio>'
+    icon = ET.fromstring('<control type="image"><left>94</left><top>11</top><width>56</width><height>56</height><aspectratio>keep</aspectratio>'
                          '<texture colordiffuse="FFEBEBF5">special://skin/extras/icons/search.png</texture></control>')
     button = ET.fromstring('<control type="button" id="%d"><left>80</left><top>0</top><width>84</width><height>78</height><label /><texturefocus /><texturenofocus />'
                            '<animation effect="fade" start="100" end="65" time="0" condition="Control.HasFocus(%d)">Conditional</animation>'
@@ -187,6 +187,27 @@ def search_icon(root, edit_group):
         ET.SubElement(tabs, 'onright').text = str(SEARCH)
     else:
         tabs.find('onright').text = str(SEARCH)
+
+
+ROW_K = 0.9                                    # On now cards: 486 x 520 cells scaled to 437 x 468, so four sit across the 1776 wide page (the phone shows two)
+
+
+def on_now_rows(root, first=9510, count=7, k=ROW_K):
+    """Each category block (News, Movies, ...) is one row of four On now cards across the wide page, real still and programme title, not two beside an empty half."""
+    for ident in range(first, first + count):
+        lst = _ctl(root, ident)
+        if lst is None:
+            continue
+        for layout in lst.findall('itemlayout') + lst.findall('focusedlayout'):
+            layout.set('width', str(round(int(layout.get('width')) * k)))
+            layout.set('height', str(round(int(layout.get('height')) * k)))
+            for node in layout.iter('control'):
+                _scaled(node, k)
+        old = int(lst.findtext('height'))
+        _set(lst, 'width', 1920 - 2 * M)
+        _set(lst, 'height', round(old * k))
+        section = _parent(root, lst)
+        _set(section, 'height', int(section.findtext('height')) - (old - round(old * k)))
 
 
 def place(page_xml, home_xml=None):
@@ -240,6 +261,7 @@ def place(page_xml, home_xml=None):
     shrink_card(root)
     quick_switch(root)
     your_channels(root)
+    on_now_rows(root)
     nav = list(ET.fromstring('<g>%s</g>' % home.top_nav('live', TABS)))
     rings = header.rings(home_xml, TABS, home.NAV_BASE + len(home.p.ios_tabs.ALL) - 1) if home_xml else []
     for node in nav + rings:

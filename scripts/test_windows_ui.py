@@ -1767,6 +1767,14 @@ class LiveShell(unittest.TestCase):
         self.assertEqual(self.ctl(liveshell.TABS).findtext('onright'), str(liveshell.SEARCH))
         self.assertIn('icons/search.png', self.text)
 
+    def test_category_blocks_are_four_across_the_wide_page(self):
+        for ident in range(9510, 9517):
+            lst = self.ctl(ident)
+            self.assertEqual(lst.findtext('width'), str(1920 - 144))
+            layout = lst.find('itemlayout')
+            self.assertLessEqual(int(layout.get('width')) * 4, 1920 - 144)
+            self.assertLess(int(layout.get('height')), 520)
+
     def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
         quick = self.ctl(liveshell.QUICK)
         self.assertIsNotNone(quick)
