@@ -1746,7 +1746,7 @@ class LiveShell(unittest.TestCase):
                 continue
             clicks = [c.text for c in self.ctl(ident).findall('onclick')]
             at = next(n for n, c in enumerate(clicks) if 'ActivateWindow(' in c)
-            self.assertEqual(clicks[at - 1], 'Close', (ident, clicks))
+            self.assertEqual(clicks[at - 1], 'Dialog.Close(all,true)', (ident, clicks))
 
     def test_your_channels_are_numbered_tiles_with_live_or_time_and_no_provider_words(self):
         lst = self.ctl(9502)
@@ -1774,6 +1774,14 @@ class LiveShell(unittest.TestCase):
             layout = lst.find('itemlayout')
             self.assertLessEqual(int(layout.get('width')) * 4, 1920 - 144)
             self.assertLess(int(layout.get('height')), 520)
+
+    def test_pills_move_sideways_by_key_and_reach_the_rings(self):
+        for n in range(6):
+            pill = self.ctl(9301 + n)
+            if n:
+                self.assertEqual(pill.findtext('onleft'), str(9300 + n))
+            if n < 5:
+                self.assertEqual(pill.findtext('onright'), str(9302 + n))
 
     def test_quick_switch_list_sits_beside_the_card_and_is_reachable(self):
         quick = self.ctl(liveshell.QUICK)

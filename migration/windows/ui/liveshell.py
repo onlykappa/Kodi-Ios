@@ -270,10 +270,16 @@ def place(page_xml, home_xml=None):
             first = next((c for c in clicks if 'ActivateWindow(' in (c.text or '')), None)
             if first is not None:                                  # the Live page is a window of its own that holds the screen: close it, then open the other page
                 shut = ET.Element('onclick')
-                shut.text = 'Close'
+                shut.text = 'Dialog.Close(all,true)'            # at once: a plain Close is queued and Kodi refused the next window with a modal dialog still open
                 ctl.insert(list(ctl).index(first), shut)
         column.append(node)
     search_icon(root, edit_group)
+    pills = [_ctl(root, home.NAV_BASE + n) for n in range(len(home.p.ios_tabs.ALL))]
+    ring_ids = [c.get('id') for node in rings for c in node.iter('control') if c.get('id')]
+    for n, pill in enumerate(pills):       # explicit sideways moves: the pills sit in wrapper groups, where Kodi's own Left and Right found nothing
+        for tag, target in (('onleft', pills[n - 1].get('id') if n else None), ('onright', pills[n + 1].get('id') if n < len(pills) - 1 else (ring_ids[0] if ring_ids else None))):
+            if target and pill.find(tag) is None:
+                ET.SubElement(pill, tag).text = str(target)
     marker = ET.Comment('windows-live-shell')
     controls.insert(0, marker)
     return ET.tostring(root, encoding='unicode')
