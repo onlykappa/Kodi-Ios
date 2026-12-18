@@ -317,6 +317,11 @@ def show_list(shared_page):
                 for child in list(layout):
                     layout.remove(child)
                 layout.append(guard)
+            if ident == 60:
+                # Owner 2026-12-18 (C.I.D. opened with Squid Game's episodes): while the page's listing is still the show before (Container.IsUpdating) the season row
+                # names that show too, so SAME_SHOW passes; then the new season's rows take a few seconds (1547 for C.I.D.) while Kodi keeps the old ones
+                # (Container(60).IsUpdating). The list is drawn clear for both, not hidden: hiding it would move the page and stop its content updating.
+                node.append(ET.fromstring('<animation effect="fade" start="100" end="0" time="150" condition="Container.IsUpdating | Container(60).IsUpdating">Conditional</animation>'))
             if ident == 60:                      # up from the first episode goes to the chips (or the buttons when there are none)
                 for tag in ('onup',):
                     for o in node.findall(tag):

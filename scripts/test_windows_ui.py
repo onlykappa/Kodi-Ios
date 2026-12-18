@@ -582,6 +582,13 @@ class DesktopShowPage(unittest.TestCase):
         for c in waiting:            # drawn clear, never hidden: a hidden child of the grouplist would move the page under it
             self.assertNotIn('Container.IsUpdating', ' '.join(v.text or '' for v in c.findall('visible')))
 
+    def test_the_episodes_of_the_show_before_are_never_drawn_while_a_new_show_loads(self):
+        shared = ET.fromstring(self.show.p.video_nav('<window/>'))
+        episodes = self.show.find(self.show.show_list(shared), 60)
+        conds = [a.get('condition') for a in episodes.findall('animation')]
+        self.assertIn('Container.IsUpdating | Container(60).IsUpdating', conds)
+        self.assertFalse(any('IsUpdating' in (v.text or '') for v in episodes.findall('visible')))   # never hidden: it must keep fetching
+
     def test_the_wheel_at_either_end_of_the_episode_list_moves_on_with_the_page(self):
         # The wheel is Up / Down to the focused list; at its first row Up goes to the season chips or Play, at its last row Down goes to the
         # first row of cast / similar below it, so the page scrolls on instead of the list trapping the wheel.
