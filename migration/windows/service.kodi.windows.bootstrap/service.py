@@ -698,6 +698,11 @@ def run():
     root = Path(xbmcvfs.translatePath('special://xbmc/'))
     profile = Path(xbmcvfs.translatePath('special://profile/'))
     monitor = xbmc.Monitor()
+    try:   # before Elementum starts its daemon (about 10 s later): a daemon a crashed Kodi left behind holds its port and makes the new one restart in a loop
+        import elementum_stale
+        elementum_stale.clear(profile, lambda text: xbmc.log(text, xbmc.LOGINFO))
+    except Exception as error:
+        xbmc.log('Kodi Windows Elementum: leftover check unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
     exit_guard(xbmc, monitor)
     video_settings_watch(xbmc, monitor)
     try:
