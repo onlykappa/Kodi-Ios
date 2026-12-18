@@ -41,8 +41,9 @@ def idle_for_search(seen, started, now, on_wifi):
 
 
 class Prefetch:
-    def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False):
+    def __init__(self, get_provider, busy=lambda: False, log=lambda text: None, clock=time.time, sleep=time.sleep, paused=lambda: False, after=None):
         self.get_provider, self.busy, self.log, self.clock, self.sleep, self.paused = get_provider, busy, log, clock, sleep, paused
+        self.after = after   # Windows only: called with the game id once its search has found sources (sizes and speeds are measured behind it); the phone passes nothing
         self.attempts = {}   # game id -> when it was last searched
         self.first_seen = {}  # game id -> when this prefetch first saw it live
         self.fresh = False   # the game the last tick searched had never been searched before (the first pass over the live games)
@@ -107,6 +108,8 @@ class Prefetch:
             found = provider.game(gid)
             count = len((found or {}).get('sources') or [])
             self.log('prefetch: %s %s: %s (search took %d s, %s s after it went live)' % (game.get('league'), gid, ('%d source(s) ready' % count) if count else 'no source yet', self.clock() - began, int(self.clock() - seen) if seen else '?'))
+            if count and self.after:
+                self.after(gid)
         except Exception as error:
             self.log('prefetch: %s failed (%s)' % (gid, type(error).__name__))
 
