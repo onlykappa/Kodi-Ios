@@ -4,10 +4,10 @@
 
 ### Kodi, rebuilt for iPhone and Windows. Your library. Your accounts. Any screen.
 
-[![Release](https://img.shields.io/github/v/release/onlykappa/Kodi-Reimagined?include_prereleases&label=release)](https://github.com/onlykappa/Kodi-Reimagined/releases)
+[![iPhone build](https://img.shields.io/github/v/release/onlykappa/Kodi-Reimagined?include_prereleases&filter=build-*&label=iPhone&color=0a84ff)](https://github.com/onlykappa/Kodi-Reimagined/releases)
+[![Windows test build](https://img.shields.io/github/v/release/onlykappa/Kodi-Reimagined?include_prereleases&filter=windows-*&label=Windows%20test%20build&color=bf8700)](https://github.com/onlykappa/Kodi-Reimagined/releases)
 ![Status](https://img.shields.io/badge/status-beta-bf8700)
 ![iOS](https://img.shields.io/badge/iOS-15.4%2B-111827)
-![Windows](https://img.shields.io/badge/Windows-test_builds-bf8700)
 ![Kodi](https://img.shields.io/badge/Kodi-21.3_Omega-1f9ce0)
 [![CI](https://img.shields.io/github/actions/workflow/status/onlykappa/Kodi-Reimagined/import-review.yml?label=CI)](https://github.com/onlykappa/Kodi-Reimagined/actions/workflows/import-review.yml)
 
