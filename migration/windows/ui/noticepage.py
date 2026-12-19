@@ -54,8 +54,8 @@ def sidebar():
         focus = 'Control.HasFocus(%d)' % (9101 + i)
         row = _image(0, 0, SIDE_W, ROW_H, MEDIA + 'r21.png', 'FF2C2C2E', '<visible>%s | %s</visible>' % (on, focus), border=21)
         row += _image(26, 28, 40, 40, MEDIA + 'r21.png', '33' + tint, border=12)
-        row += _image(34, 36, 24, 24, ICONS + glyph, 'FF' + tint, '<aspectratio>keep</aspectratio>')
-        row += _label(86, 0, 240, ROW_H, title, 'wd_heading', 'FFFFFFFF')
+        row += _image(26, 28, 40, 40, ICONS + glyph, 'FF' + tint, '<aspectratio>keep</aspectratio>')
+        row += _label(86, 0, 240, ROW_H, title, 'wd_s_label', 'FFFFFFFF')
         row += _label(SIDE_W - 26 - 100, 0, 100, ROW_H, _p('count.%s' % key), 'wd_body', '99EBEBF5', 'right')
         if i:
             row += _image(26, 0, SIDE_W - 52, 2, MEDIA + 'white.png', '1FEBEBF5')
@@ -103,6 +103,23 @@ def rows(grouplist):
                 fullwidth._set(c, 'width', ROW_X + ROW_W - TEXT_X)
 
 
+# Owner 2026-12-19 on the first build ("looks ugly, fix up the text"): the page kept the phone's fonts (title 92, headings and titles 40, text 35). The board's
+# sizes on the PC: title 64, section headings small grey capitals, a message's title 28 bold, its text 26, times and lines 22.
+FONTS = {'p_large': 'wd_title', 'p_title': 'wd_title', 'p_h2': 'wd_page', 'p_h3': 'wd_page', 'p_body': 'wd_body', 'p_sub': 'wd_body', 'p_pill': 'wd_s_label',
+         'p_pill_s': 'wd_body', 'p_foot': 'wd_body', 'p_foot_b': 'wd_button', 'p_cap': 'wd_caption', 'p_btn': 'wd_button', 'p_row': 'wd_s_label', 'p_row_sub': 'wd_body'}
+HEADING = 'wd_s_chip'       # RUNNING NOW, TODAY, EARLIER: 20 bold
+
+
+def fonts(column):
+    for c in column.iter('control'):
+        font = c.find('font')
+        if font is None or not (font.text or '').startswith('p_'):
+            continue
+        label = c.findtext('label') or ''
+        heading = label in ('RUNNING NOW',) or label.endswith('.section)]') or label == "You're all caught up"
+        font.text = HEADING if heading and label != "You're all caught up" else FONTS.get(font.text, font.text)
+
+
 def place(page_xml):
     head, _, body = page_xml.partition('\n<window')
     root = ET.fromstring('<window' + body)
@@ -122,6 +139,20 @@ def place(page_xml):
     fullwidth.widen(grouplist, 1848, LIST_W - 1848)
     grouplist.find('width').text = str(LIST_W)
     rows(grouplist)
+    fonts(column)
+    clear = next((c for c in column.iter('control') if c.get('id') == '9002'), None)
+    if clear is not None:      # the board's "Clear all": a dark pill at the top right
+        for tag, value in (('left', 1848 - 36 - 200), ('top', 40), ('width', 200), ('height', 64)):
+            fullwidth._set(clear, tag, value)
+        clear.find('font').text = 'wd_button'
+        for tag in ('align', 'aligny'):
+            node = clear.find(tag) if clear.find(tag) is not None else ET.SubElement(clear, tag)
+            node.text = 'center'
+        for tag in ('texturenofocus', 'texturefocus'):
+            node = clear.find(tag)
+            if node is None:
+                node = ET.SubElement(clear, tag)
+            node.text, node.attrib = MEDIA + 'pill_72.png', {'border': '32', 'colordiffuse': 'FF2C2C2E' if tag == 'texturenofocus' else 'FF48484A'}
     if grouplist.find('onleft') is None:
         ET.SubElement(grouplist, 'onleft').text = '9101'
     index = list(column).index(grouplist)

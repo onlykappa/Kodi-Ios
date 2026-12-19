@@ -43,20 +43,20 @@ def card():
     def label(x, y, w, h, text, font, colour, extra=''):
         return ('<control type="label"><left>%d</left><top>%d</top><width>%d</width><height>%d</height><font>%s</font><textcolor>%s</textcolor>'
                 '<aligny>center</aligny><label>%s</label>%s</control>' % (x, y, w, h, font, colour, text, extra))
-    out = image(0, 0, CARD_W, CARD_H, MEDIA + 'group.png', 'F21C1C1E', border='40')
+    out = image(0, 0, CARD_W, CARD_H, MEDIA + 'r27.png', 'F21C1C1E', border='27')      # the board's rounded card (group.png drew a pill at this height)
     other = '![%s]' % ' | '.join('[%s]' % k[0] for k in KINDS)
     for test, eyebrow, tint, glyph in KINDS:
         cond = '<visible>%s</visible>' % test
-        out += image(22, 22, 60, 60, MEDIA + 'r21.png', '33' + tint, cond, '16') + image(30, 30, 44, 44, ICONS + glyph, 'FF' + tint, cond + '<aspectratio>keep</aspectratio>')
-        out += label(100, 18, 300, 30, eyebrow, 'wd_caption', '99EBEBF5', cond)
+        out += image(22, 22, 60, 60, MEDIA + 'r21.png', '33' + tint, cond, '16') + image(24, 24, 56, 56, ICONS + glyph, 'FF' + tint, cond + '<aspectratio>keep</aspectratio>')
+        out += label(100, 20, 300, 26, eyebrow, 'wd_s_sub', '99EBEBF5', cond)
     cond = '<visible>%s</visible>' % other
     out += image(22, 22, 60, 60, MEDIA + 'r21.png', 'FF2C2C2E', cond, '16') + image(22, 22, 60, 60, '$INFO[Control.GetLabel(400)]', 'FFFFFFFF',
                                                                                    '<visible>%s + !String.StartsWith(Control.GetLabel(400),Default) + !String.IsEmpty(Control.GetLabel(400))</visible><aspectratio>keep</aspectratio>' % other)
-    out += image(30, 30, 44, 44, ICONS + 'bell.png', 'FFFFFFFF', '<visible>%s + [String.StartsWith(Control.GetLabel(400),Default) | String.IsEmpty(Control.GetLabel(400))]</visible><aspectratio>keep</aspectratio>' % other)
-    out += label(100, 18, 300, 30, 'KODI REIMAGINED', 'wd_caption', '99EBEBF5', cond)
-    out += label(CARD_W - 22 - 100, 18, 100, 30, 'now', 'wd_caption', '99EBEBF5', '<align>right</align>')
-    out += label(100, 50, CARD_W - 122, 44, '[B]$INFO[Control.GetLabel(401)][/B]', 'wd_body', 'FFFFFFFF', '<scroll>false</scroll>')
-    out += ('<control type="textbox"><left>100</left><top>94</top><width>%d</width><height>52</height><font>wd_caption</font><textcolor>FFAEAEB2</textcolor>'
+    out += image(24, 24, 56, 56, ICONS + 'bell.png', 'FFFFFFFF', '<visible>%s + [String.StartsWith(Control.GetLabel(400),Default) | String.IsEmpty(Control.GetLabel(400))]</visible><aspectratio>keep</aspectratio>' % other)
+    out += label(100, 20, 300, 26, 'KODI REIMAGINED', 'wd_s_sub', '99EBEBF5', cond)
+    out += label(CARD_W - 22 - 100, 20, 100, 26, 'now', 'wd_s_sub', '99EBEBF5', '<align>right</align>')
+    out += label(100, 48, CARD_W - 122, 40, '$INFO[Control.GetLabel(401)]', 'wd_s_label', 'FFFFFFFF', '<scroll>false</scroll>')
+    out += ('<control type="textbox"><left>100</left><top>92</top><width>%d</width><height>52</height><font>wd_caption</font><textcolor>FFAEAEB2</textcolor>'
             '<label>$INFO[Control.GetLabel(402)]</label></control>' % (CARD_W - 122))
     return out
 
