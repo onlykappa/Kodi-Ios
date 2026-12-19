@@ -31,13 +31,18 @@ def until(predicate):
 
 
 class PcSearchWindow(unittest.TestCase):
-    def test_windows_says_no_sources_after_10_s_or_2_s_after_an_empty_search_and_the_phone_keeps_its_windows(self):
-        self.assertEqual(game_page.search_window(True), (10, 2))
+    def test_windows_says_no_sources_after_30_s_or_2_s_after_an_empty_search_and_the_phone_keeps_its_windows(self):
+        self.assertEqual(game_page.search_window(True), (30, 2))   # owner PC 2026-12-18: the first streams came 18 s in
         self.assertEqual(game_page.search_window(False), (game_page.AUTO_SEARCH, 20))
         now = 1000.0
-        self.assertTrue(game_page.auto_wanted(True, False, now + 9, now + game_page.search_window(True)[0]))
-        self.assertFalse(game_page.auto_wanted(True, False, now + 11, now + game_page.search_window(True)[0]))
+        self.assertTrue(game_page.auto_wanted(True, False, now + 29, now + game_page.search_window(True)[0]))
+        self.assertFalse(game_page.auto_wanted(True, False, now + 31, now + game_page.search_window(True)[0]))
         self.assertFalse(game_page.auto_wanted(True, True, now + 1, now + 10))      # a game with sources never shows the searching card
+
+    def test_windows_page_reads_found_sources_every_second_while_it_has_none(self):
+        """Owner PC 2026-12-18: streams found 18 s in and late answers never reached a page that had none after its search window (the read ran only with sources)."""
+        text = (Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/sports_game.py').read_text(encoding='utf-8')
+        self.assertIn("elif os.name == 'nt' and clock() < self.opened + 120 and auto_due(time.monotonic(), self.auto_last, False, 5 if self.sources else 1):", text)
 
 class Projection(unittest.TestCase):
     def setUp(self):

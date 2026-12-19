@@ -158,7 +158,9 @@ def model(game, now, offset, state='ready', searching=False, reminder=None, chec
 
 
 AUTO_SEARCH = 180   # seconds a live game's page keeps looking for sources by itself
-PC_SEARCH, PC_GRACE = 10, 2   # Windows (owner, 2026-12-14): a game with no source says "No sources yet" after 10 s, or 2 s after its search ended with nothing; sources found later (a late answer, the service's prefetch) still appear by themselves
+# Owner PC 2026-12-18 (Jazz v Celtics, live): 'No source for this game yet' 10 s in, while the scrapers' first streams came 18 s in (4 by 19 s) and late answers up to 35 s in.
+# A PC search takes TIMEOUT (12 s) and listens LATE (25 s) more, so the page keeps saying it is looking for 30 s.
+PC_SEARCH, PC_GRACE = 30, 2   # was 10; Windows (owner, 2026-12-14): a game with no source says "No sources yet" after 10 s, or 2 s after its search ended with nothing; sources found later (a late answer, the service's prefetch) still appear by themselves
 
 
 def search_window(desktop):
@@ -308,7 +310,9 @@ def run(game, provider=None, clock=time.time, search=False):
                         elif auto_due(time.monotonic(), self.auto_last, bool(self.search_token)):
                             self.auto_last = time.monotonic()
                             self.refresh(reload=False)   # only reads what the service's search has published for this game
-                    elif os.name == 'nt' and self.sources and clock() < self.opened + 120 and auto_due(time.monotonic(), self.auto_last, False, 5):
+                    elif os.name == 'nt' and clock() < self.opened + 120 and auto_due(time.monotonic(), self.auto_last, False, 5 if self.sources else 1):
+                        # Owner PC 2026-12-18: a game with none yet after PC_SEARCH was never read again (this ran only with sources), so the streams its search found 18 s in, and
+                        # late answers 16 s before the list moved, never reached the page: with none it now reads every second (a read of what the search published, no request).
                         # PC #134: sources the service found after the first ones (and the checks that followed) never reached the list of a game that already had some: the page now reads
                         # what the service has published every 5 s for its first two minutes.
                         self.auto_last = time.monotonic()
