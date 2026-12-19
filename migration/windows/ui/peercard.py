@@ -191,7 +191,7 @@ def _info():
     body += '<control type="group"><visible>!String.IsEmpty(Window.Property(pe.note))</visible>%s</control>' % _note(340)
     body += _checks(448)
     body += ('<control type="button" id="9974"><left>%d</left><top>568</top><width>%d</width><height>48</height><label>%s</label><font>wd_caption</font><textcolor>FF4FA8FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor>'
-             '<align>left</align><aligny>center</aligny><texturefocus /><texturenofocus /><onright>9971</onright><ondown>9971</ondown><onup>9971</onup>'
+             '<align>center</align><aligny>center</aligny><texturefocus /><texturenofocus /><onright>9971</onright><ondown>9971</ondown><onup>9971</onup>'
              '<visible>!String.IsEmpty(Window.Property(pe.link))</visible></control>') % (PAD, INNER, own('pe.link'))
     body += _generic_buttons(632)
     return _card(752, mode('info'), body)

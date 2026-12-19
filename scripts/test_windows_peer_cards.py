@@ -75,6 +75,12 @@ class Cards(unittest.TestCase):
         for text in re.findall(r'<label>([^<]*)</label>', peercard.xml()):
             self.assertFalse(text.strip().isdigit(), text)
 
+    def test_show_addresses_link_is_centred(self):
+        text = peercard.xml()
+        link = text[text.index('<control type="button" id="9974">'):]
+        link = link[:link.index('</control>')]
+        self.assertIn('<align>center</align>', link)
+
     def test_never_on_the_phone(self):
         with mock.patch.object(peer_window.os, 'name', 'posix'):
             self.assertIsNone(peer_window.ask('h', 'b', 's', 'Stream'))
