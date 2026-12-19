@@ -2,6 +2,7 @@
 
 Almost everything goes through AllDebrid (elementum_cloud.route consumes every selected torrent), so this is a safety net at the one place this app's code hands a request
 to the engine itself. It says what would happen, says whether a VPN looks active (a hint from vpn_hint, never a guarantee), and makes Cancel the default."""
+import os
 import time
 import vpn_hint
 
@@ -62,7 +63,12 @@ def ask(found, dialog, log=lambda text: None, stream=False, clock=None):
         return True
     text, yes = message(found, stream)
     log('torrent prompt: asked (%s)%s' % (vpn_hint.line(found), ' to stream' if stream else ''))
-    answer = bool(dialog.yesno(STREAM_HEADING if stream else HEADING, text, nolabel='Cancel', yeslabel=yes))
+    answer = None
+    if stream and os.name == 'nt':      # Windows: the app's own card (peer_window.py, board p2p-dialogs.png); the words are the same ones
+        import peer_window
+        answer = peer_window.ask(STREAM_HEADING, STREAM_HEAD + STREAM_TAIL[found['state']], STATUS[found['state']][0], yes)
+    if answer is None:
+        answer = bool(dialog.yesno(STREAM_HEADING if stream else HEADING, text, nolabel='Cancel', yeslabel=yes))
     if answer:
         _approved[bool(stream)] = (clock or time.monotonic)()
         _shared(stream, time.time())
