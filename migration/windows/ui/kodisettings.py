@@ -106,6 +106,13 @@ EDITS = {
     'Dialog_DialogConfirm.xml': [
         ('                <!-- Left -->\n                <control type="group">\n                    <include>Size_LeftGroup_Main</include>',
          '                <!-- Left -->\n                <control type="group">\n                    <bottom>150</bottom>'),
+        # Elementum's own progress box uses this same window: while the app's peer card is up (KodiIOS.PeerCardUp, set by peer_window.Progress) it is drawn invisible, so only the card shows.
+        ('        <include>Part_Dim_Overlay</include>\n        <control type="group">\n            <include>Dimension_DialogConfirm</include>',
+         '        <control type="button" id="9990">\n            <description>The peer card\'s Stop pill sits under this box: its click goes through here</description>\n            <visible>!String.IsEmpty(Window(home).Property(KodiIOS.PeerCardUp))</visible>\n'
+         '            <centerleft>50%</centerleft>\n            <top>758</top>\n            <width>240</width>\n            <height>72</height>\n            <texturefocus />\n            <texturenofocus />\n'
+         '            <onclick>SetProperty(KodiIOS.PeerStop,1,home)</onclick>\n        </control>\n'
+         '        <control type="group">\n            <visible>String.IsEmpty(Window(home).Property(KodiIOS.PeerCardUp))</visible>\n            <include>Part_Dim_Overlay</include>\n        </control>\n'
+         '        <control type="group">\n            <visible>String.IsEmpty(Window(home).Property(KodiIOS.PeerCardUp))</visible>\n            <include>Dimension_DialogConfirm</include>'),
         (CONFIRM_RIGHT_OLD, CONFIRM_RIGHT_NEW),
         (CONFIRM_BUTTONS_OLD, CONFIRM_BUTTONS_NEW),
     ],

@@ -11,6 +11,7 @@ import threading
 
 FILE = 'IOSWinPeers.xml'
 STOP, ANOTHER, CLOSE, CANCEL, YES = 9951, 9952, 9953, 9961, 9962
+CARD_UP = 'KodiIOS.PeerCardUp'      # set while the wait card is up: the skin draws Elementum's own progress box invisible (kodisettings, Dialog_DialogConfirm.xml)
 STOP_PROPERTY = 'KodiIOS.PeerStop'      # set by the Stop button in the skin (a window shown without a modal loop gets no script callbacks while the script sleeps)
 BUTTONS = (9971, 9972, 9973)
 LINK = 9974
@@ -115,6 +116,7 @@ class Progress:
         try:
             import xbmcgui
             xbmcgui.Window(10000).clearProperty(STOP_PROPERTY)
+            xbmcgui.Window(10000).setProperty(CARD_UP, '1')
             win = _window('wait', {}, on_stop=lambda: setattr(self, 'stopped', True))
             win.show()
             self.win = win
@@ -123,7 +125,7 @@ class Progress:
             self.win = None
 
     def update(self, percent=0, text=''):
-        pass     # the numbers come from IOSTorrent.* on Window(home)
+        pass     # the numbers come from IOSTorrent.* on Window(home); Elementum's own box is drawn invisible while the card is up (kodisettings) and passes the Stop click on to it
 
     def iscanceled(self):
         if self.stopped:
@@ -140,6 +142,7 @@ class Progress:
         try:
             import xbmcgui
             xbmcgui.Window(10000).clearProperty(STOP_PROPERTY)
+            xbmcgui.Window(10000).clearProperty(CARD_UP)
             if win is not None:
                 win.close()
         except Exception as error:

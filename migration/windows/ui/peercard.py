@@ -225,5 +225,5 @@ def install(skin):
     target = Path(skin) / '1080i'
     if not target.is_dir():
         raise ValueError('Stage the generated application skin first')
-    (target / FILE).write_text(xml(), encoding='utf-8')
+    (target / FILE).write_text(xml(), encoding='utf-8', newline='\n')
     return [FILE]

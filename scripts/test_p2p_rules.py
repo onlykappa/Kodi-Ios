@@ -225,23 +225,4 @@ class FilesListIsNotWaiting(unittest.TestCase):
  def test_not_on_the_phone(self):
   with patch.object(p2p.os,'name','posix'):self.assertIsNone(p2p.Patience(Home(),90,Clock()).files_open)
 
-class EngineBoxHidden(unittest.TestCase):
- def test_it_closes_the_engines_progress_box_and_only_that(self):
-  import types
-  calls=[]
-  fake=types.SimpleNamespace(getCondVisibility=lambda c:c=='Window.IsActive(progressdialog)',executebuiltin=calls.append)
-  saved=sys.modules.get('xbmc');sys.modules['xbmc']=fake
-  try:
-   self.assertTrue(p2p.hide_engine_box())
-   self.assertEqual(calls,['Dialog.Close(progressdialog,true)'])
-   calls.clear();fake.getCondVisibility=lambda c:False
-   self.assertFalse(p2p.hide_engine_box());self.assertEqual(calls,[])
-  finally:
-   if saved is None:del sys.modules['xbmc']
-   else:sys.modules['xbmc']=saved
- def test_stream_loop_calls_it_only_on_windows_with_the_card(self):
-  text=Path(p2p.__file__).read_text(encoding='utf-8')
-  i=text.index('def tick(elapsed):');body=text[i:text.index('return tick',i)]
-  self.assertIn("os.name == 'nt'",body);self.assertIn('hide_engine_box()',body)
-
 if __name__=='__main__':unittest.main()
