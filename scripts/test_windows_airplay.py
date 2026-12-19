@@ -838,6 +838,55 @@ class StreamedCast(unittest.TestCase):
         finally:
             c.stop()
 
+    def test_a_jump_far_ahead_starts_a_run_there_and_made_pieces_stay(self):
+        """Owner 2026-12-18: 'if I seek it it needs to just load to that point' (the iPhone makes the piece asked for; the PC made them in order from the start)."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import threading
+        from unittest import mock
+        import airplay_stream as st
+        text = st.exact_playlist(3001.5, 4, '.ts')
+        self.assertIn('#EXT-X-PLAYLIST-TYPE:VOD', text)
+        self.assertIn('seg00750.ts', text)
+        self.assertNotIn('seg00751.ts', text)
+        self.assertIn('#EXTINF:1.500,\nseg00750.ts', text)
+        line = st.command('ffmpeg', 'src', ['-c:v', 'h264_qsv'], 'out', 'ts', 4, 50)
+        self.assertEqual(line[line.index('-ss') + 1], '200')
+        self.assertLess(line.index('-ss'), line.index('-i'))
+        self.assertEqual(line[line.index('-output_ts_offset') + 1], '200')
+        self.assertEqual(line[line.index('-start_number') + 1], '50')
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, 'index.m3u8').write_text('#EXTM3U\n#EXTINF:4.0,\nseg00000.ts\n#EXTINF:4.0,\nseg00001.ts\n', encoding='utf-8')
+
+            class Running:
+                returncode = None
+
+                def poll(self):
+                    return None
+
+                def kill(self):
+                    self.returncode = -9
+
+                def wait(self, seconds):
+                    return -9
+            started = []
+            c = st.StreamConverter.__new__(st.StreamConverter)
+            c.folder, c.ffmpeg, c.source, c.args, c.kind, c.segment = folder, 'ffmpeg', 'src', ['-c:v', 'h264_qsv'], 'ts', 4
+            c.run_from, c.done, c.lock, c.cancelled, c.seekable, c.process = 0, set(), threading.Lock(), threading.Event(), True, Running()
+            c.log = lambda text: None
+            with mock.patch.object(st.subprocess, 'Popen', lambda line, **kw: started.append(line) or Running()):
+                self.assertTrue(c.piece_ready('seg00001.ts', timeout=0.3))          # made: no new run
+                self.assertTrue(c.piece_ready('seg00004.ts', timeout=0.3) is False)  # near the run: waited for, no new run
+                self.assertEqual(started, [])
+                self.assertFalse(c.piece_ready('seg00050.ts', timeout=0.3))         # far ahead: a run from piece 50
+                self.assertEqual(len(started), 1)
+                self.assertEqual(started[0][started[0].index('-start_number') + 1], '50')
+                self.assertEqual(c.run_from, 50)
+                Path(folder, 'index.m3u8').write_text('#EXTM3U\n#EXTINF:4.0,\nseg00050.ts\n', encoding='utf-8')
+                self.assertTrue(c.piece_ready('seg00001.ts', timeout=0.3))          # made in the first run: still served, no new run
+                self.assertEqual(len(started), 1)
+                self.assertFalse(c.piece_ready('seg00020.ts', timeout=0.3))         # behind this run and never made: a run from 20
+                self.assertEqual(started[-1][started[-1].index('-start_number') + 1], '20')
+
     def test_an_encoded_stream_has_4_s_pieces_and_the_tv_gets_the_whole_length(self):
         """PC 2026-12-18: 10.7 s pieces (32 s made before the TV was told), and the TV said LIVE with 20 min of a 50 min episode (no duration given)."""
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
@@ -846,6 +895,7 @@ class StreamedCast(unittest.TestCase):
         self.assertEqual(line[line.index('-hls_time') + 1], '4')
         text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/airplay_stream.py').read_text(encoding='utf-8')
         self.assertIn("args += ['-force_key_frames', 'expr:gte(t,n_forced*%d)' % ENCODED_SEGMENT]", text)
+        self.assertIn("args += ['-forced_idr', '1']", text)
         ui = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf-8')
         self.assertIn("facts['duration'] = float(xbmc.Player().getTotalTime() or 0)", ui)
         listed = st.full_length('#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXTINF:4.0,\nseg00000.ts\n', 3000)

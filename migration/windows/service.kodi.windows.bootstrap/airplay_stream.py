@@ -43,14 +43,45 @@ ENCODED_SEGMENT = 4      # seconds per piece when the picture is encoded: ffmpeg
                          # own keyframe spacing (PC 2026-12-18: 10.7 s pieces, 32 s made before the TV was told)
 
 
-def command(ffmpeg, source, args, folder, kind='fmp4', segment=SEGMENT):
+def command(ffmpeg, source, args, folder, kind='fmp4', segment=SEGMENT, start=0):
     """The ffmpeg command line: the source, the picture/sound options of airplay_convert.plan, and the HLS output into `folder`."""
     if kind == 'ts':
         args = [x for n, x in enumerate(args) if x != '-tag:v' and not (n and args[n - 1] == '-tag:v')]
         tail = ['-hls_segment_type', 'mpegts', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.ts', 'index.m3u8']
     else:
         tail = ['-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8']      # relative: ffmpeg puts the init file beside where it runs, so it runs in `folder`
-    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error'] + airplay_convert.input_args(args) + ['-i', source] + args + ['-sn', '-dn', '-f', 'hls', '-hls_time', str(segment), '-hls_playlist_type', 'event'] + tail
+    seek, shift = [], []
+    if start:      # a run that begins at piece `start` (the TV jumped there): the source is read from that second, the pieces keep their place in the film's time and numbering
+        seek, shift = ['-ss', str(start * segment)], ['-output_ts_offset', str(start * segment), '-start_number', str(start)]
+    return ([ffmpeg, '-y', '-hide_banner', '-loglevel', 'error'] + airplay_convert.input_args(args) + seek + ['-i', source] + args + shift +
+            ['-sn', '-dn', '-f', 'hls', '-hls_time', str(segment), '-hls_playlist_type', 'event'] + tail)
+
+
+AHEAD = 5        # pieces past the run's newest one that are waited for; a request further ahead (or behind the run's first piece) starts a run there
+
+
+def exact_playlist(duration, segment, suffix):
+    """The whole film as pieces of exactly `segment` seconds (an encoded picture has a keyframe every `segment` s, so every piece is that long), VOD and ENDLIST: the TV shows the
+    real length and can jump anywhere (owner 2026-12-18: 'it needs to say the full film and if I seek it it needs to just load to that point')."""
+    import math
+    duration = float(duration)
+    count = max(1, int(math.ceil(duration / segment - 1e-6)))
+    out = ['#EXTM3U', '#EXT-X-VERSION:6', '#EXT-X-TARGETDURATION:%d' % segment, '#EXT-X-MEDIA-SEQUENCE:0', '#EXT-X-PLAYLIST-TYPE:VOD', '#EXT-X-INDEPENDENT-SEGMENTS']
+    for n in range(count):
+        length = segment if n < count - 1 else duration - segment * (count - 1)
+        out += ['#EXTINF:%.3f,' % max(length, 0.1), 'seg%05d%s' % (n, suffix)]
+    out.append('#EXT-X-ENDLIST')
+    return '\n'.join(out) + '\n'
+
+
+def piece_number(name):
+    import re
+    match = re.match(r'^seg(\d+)\.\w+$', str(name or ''))
+    return int(match.group(1)) if match else None
+
+
+def listed(playlist_text):
+    return [line.strip() for line in str(playlist_text or '').splitlines() if line.strip() and not line.startswith('#')]
 
 
 def segments_in(playlist_text):
@@ -186,7 +217,7 @@ class Activity(object):
         return 'TV asked the playlist %d times (last %s), %d segments (last %s, highest number %d)' % (self.playlists, ago(self.last_playlist), self.segments, ago(self.last_segment), self.top)
 
 
-def serve_folder(folder, log=lambda text: None, activity=None, duration=None, ready=None):
+def serve_folder(folder, log=lambda text: None, activity=None, duration=None, ready=None, playlist=None):
     """Serve the HLS folder over HTTP with byte ranges on a free port: (server, base address). server.shutdown() stops it."""
     from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
     import airplay_spike
@@ -236,7 +267,7 @@ def serve_folder(folder, log=lambda text: None, activity=None, duration=None, re
                 self.send_error(404)
                 return
             if path.endswith('.m3u8'):
-                body = (full_length(read_playlist(folder), duration) if duration else steady(read_playlist(folder))).encode('utf-8')
+                body = (playlist() if playlist else full_length(read_playlist(folder), duration) if duration else steady(read_playlist(folder))).encode('utf-8')
                 try:
                     self.send_response(200)
                     self.send_header('Content-Type', TYPES['.m3u8'])
@@ -291,9 +322,12 @@ class StreamConverter(airplay_convert.Converter):
             if want:
                 segment = ENCODED_SEGMENT
                 args += ['-force_key_frames', 'expr:gte(t,n_forced*%d)' % ENCODED_SEGMENT]
+                if want in ('h264_qsv', 'h264_nvenc'):
+                    args += ['-forced_idr', '1']      # PC 2026-12-18: h264_qsv on decoded-on-chip frames kept its own 256-frame spacing (10.7 s pieces) until forced
             self.log('stream: %s (HLS, the TV starts after %d segments)' % (self.says, CUSHION))
             if not playable:
                 return None
+            self.args, self.segment, self.run_from, self.done, self.lock = args, segment, 0, set(), threading.Lock()
             self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, args, self.folder, self.kind, segment), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                             stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=self.folder)
             began = time.monotonic()
@@ -329,14 +363,66 @@ class StreamConverter(airplay_convert.Converter):
                 pass
             if self.duration > 0:
                 self.log('stream: the TV is told the whole length (%d min), the pieces not made yet are listed ahead' % int(self.duration // 60))
-            self.server, port = serve_folder(self.folder, log=self.log, activity=self.activity, duration=self.duration or None, ready=self.piece_ready)
+            exact = None
+            if self.duration > 0 and segment == ENCODED_SEGMENT:
+                suffix = '.ts' if self.kind == 'ts' else '.m4s'
+                exact = lambda: exact_playlist(self.duration, ENCODED_SEGMENT, suffix)
+                self.log('stream: every piece is %d s, a jump is made from where the TV jumps to' % ENCODED_SEGMENT)
+            self.seekable = exact is not None and self.kind == 'ts'      # fMP4 pieces share one init file and a run's own timeline: jumps are made only for TS pieces
+            self.server, port = serve_folder(self.folder, log=self.log, activity=self.activity, duration=self.duration or None, ready=self.piece_ready,
+                                             playlist=exact if self.seekable else None)
             threading.Thread(target=self._watch, name='kodi-windows-hls-watch', daemon=True).start()
             import airplay_spike
             return 'http://%s:%d/index.m3u8' % (airplay_spike.local_address(), port)
         finally:
             unmark()
 
+    def made(self, name):
+        return name in self.done or name in listed(read_playlist(self.folder))
+
+    def far(self, number):
+        """True when piece `number` is not near this run: before its first piece, or more than AHEAD past its newest."""
+        names = listed(read_playlist(self.folder))
+        top = max([n for n in (piece_number(x) for x in names) if n is not None and n >= self.run_from] or [self.run_from - 1])   # this run's pieces only: the old run's list stays until the new one writes
+        return number < self.run_from or number > top + AHEAD
+
+    def jump(self, number):
+        """A new run from piece `number` (the TV jumped there). The pieces made so far are kept for a jump back."""
+        with self.lock:
+            if self.cancelled.is_set() or self.made('seg%05d.ts' % number) or not self.far(number):
+                return
+            self.done.update(listed(read_playlist(self.folder)))
+            old = self.process
+            if old is not None and old.poll() is None:
+                try:
+                    old.kill()
+                    old.wait(5)
+                except Exception:   # noqa: BLE001
+                    pass
+            self.run_from = number
+            self.log('stream: the TV jumped to %d s (piece %d), making from there' % (number * self.segment, number))
+            self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, self.args, self.folder, self.kind, self.segment, number),
+                                            stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=self.folder)
+
     def piece_ready(self, name, timeout=180):
+        if getattr(self, 'seekable', False):
+            number = piece_number(name)
+            end = time.monotonic() + timeout
+            while not self.cancelled.is_set() and number is not None:
+                if self.made(name):
+                    return True
+                if self.far(number):
+                    self.jump(number)
+                process = self.process
+                if process is not None and process.poll() is not None and process.returncode and not self.made(name):
+                    return False
+                if time.monotonic() > end:
+                    return False
+                time.sleep(0.2)
+            return False
+        return self._piece_ready(name, timeout)
+
+    def _piece_ready(self, name, timeout=180):
         """True when the piece `name` is whole: listed by ffmpeg's own playlist (it lists a piece when it is finished), or ffmpeg has ended and the file is there. Waits for a piece the TV asked for ahead of ffmpeg."""
         end = time.monotonic() + timeout
         while not self.cancelled.is_set():
@@ -360,6 +446,9 @@ class StreamConverter(airplay_convert.Converter):
             self.log('stream: %d segments, %.0f s made, %s, ffmpeg %s; %s' % (made, made_seconds(text), 'ended' if ended else 'growing', 'running' if alive else 'stopped (code %s)' % process.returncode,
                                                                                 getattr(self, 'activity', None) and self.activity.say() or 'TV not asked yet'))
             if not alive:
+                if self.process is not process and self.process is not None:      # a jump started a new run
+                    process = self.process
+                    continue
                 if process.returncode:
                     self.log('stream: ffmpeg said: %s' % self._error())
                 return
