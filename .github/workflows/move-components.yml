@@ -1,0 +1,57 @@
+name: Move component releases
+# Manual only. Copies the build-component releases (kodi-airplay-*, kodi-glassbar-*, kodi-ios-portrait-*,
+# elementum-engine-*) from this repository to the components repository, so this repository's Releases page lists
+# only the app builds. Each copy keeps its tag, title, notes and files, and every file is checked by sha256.
+#   mode=copy    copy what is missing (safe to run again). Nothing here is deleted.
+#   mode=delete  delete this repository's copies, only where the components repository holds the same files.
+# Needs the COMPONENTS_TOKEN secret: a fine-grained token with Contents: read and write on the components repository.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: copy or delete
+        default: copy
+permissions:
+  contents: write
+jobs:
+  move:
+    runs-on: ubuntu-latest
+    env:
+      SRC: ${{ github.repository }}
+      DST: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
+      SRC_TOKEN: ${{ github.token }}
+      DST_TOKEN: ${{ secrets.COMPONENTS_TOKEN }}
+      MODE: ${{ inputs.mode }}
+    steps:
+      - name: Move
+        run: |
+          set -euo pipefail
+          [ -n "$DST_TOKEN" ] || { echo "COMPONENTS_TOKEN secret is missing"; exit 1; }
+          case "$MODE" in copy|delete) ;; *) echo "mode must be copy or delete"; exit 1;; esac
+          tags=$(GH_TOKEN=$SRC_TOKEN gh api "repos/$SRC/releases?per_page=100" --paginate \
+            --jq '.[] | select(.tag_name | test("^(kodi-airplay|kodi-glassbar|kodi-ios-portrait)-r[0-9]+$|^elementum-engine-[0-9a-f]+-r[0-9]+$")) | .tag_name')
+          echo "component releases here: $(echo "$tags" | grep -c . || true)"
+          fail=0
+          for tag in $tags; do
+            work="$RUNNER_TEMP/$tag"; mkdir -p "$work/src" "$work/dst"
+            GH_TOKEN=$SRC_TOKEN gh release download "$tag" --repo "$SRC" --dir "$work/src"
+            (cd "$work/src" && sha256sum * | sort -k2) > "$work/src.sha"
+            if ! GH_TOKEN=$DST_TOKEN gh release view "$tag" --repo "$DST" >/dev/null 2>&1; then
+              if [ "$MODE" = delete ]; then echo "KEEP $tag: not in $DST yet"; fail=1; continue; fi
+              GH_TOKEN=$SRC_TOKEN gh api "repos/$SRC/releases/tags/$tag" > "$work/meta.json"
+              title=$(jq -r '.name // .tag_name' "$work/meta.json"); jq -r '.body // ""' "$work/meta.json" > "$work/notes.md"
+              GH_TOKEN=$DST_TOKEN gh release create "$tag" "$work"/src/* --repo "$DST" --prerelease --title "$title" --notes-file "$work/notes.md"
+              echo "copied $tag"
+            fi
+            GH_TOKEN=$DST_TOKEN gh release download "$tag" --repo "$DST" --dir "$work/dst" --clobber
+            (cd "$work/dst" && sha256sum * | sort -k2) > "$work/dst.sha"
+            if ! cmp -s "$work/src.sha" "$work/dst.sha"; then echo "MISMATCH $tag"; diff "$work/src.sha" "$work/dst.sha" || true; fail=1; continue; fi
+            if [ "$MODE" = delete ]; then
+              GH_TOKEN=$SRC_TOKEN gh release delete "$tag" --repo "$SRC" --cleanup-tag --yes
+              echo "deleted $tag here (same files in $DST)"
+            else
+              echo "ok $tag"
+            fi
+            rm -rf "$work"
+          done
+          exit $fail

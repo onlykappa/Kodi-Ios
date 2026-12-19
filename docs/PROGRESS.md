@@ -1,5 +1,9 @@
 # Persistent progress
 
+## Component releases move to their own repository, 2026-12-19 (branch components/move-to-own-repo; owner request; nothing built)
+
+For launch, this repository's Releases page should list only the app builds. The build components (kodi-airplay-*, kodi-glassbar-*, kodi-ios-portrait-*, elementum-engine-*) move to `onlykappa/kodi-reimagined-components`. The four component workflows publish and look up there (`COMPONENTS_TOKEN` secret, `COMPONENTS_REPO` variable optional); `ios_portrait.py`, `fetch_elementum_inputs.py` and `source_elementum_offline.py` download from there. `move-components.yml` (manual) copies the 30 remaining component releases with their tags, titles, notes and files, checks every file by sha256, and with `mode=delete` removes this repository's copies only where the copy matches. The `*-sources-1` releases and the app builds stay here. Before this, the prune workflow removed 116 unused releases (153 to 37). Host tests for portrait, glass bar, AirPlay, Elementum and the source mirror pass; `check_project.py` reports the same findings as main (unfetched LFS archives). Order: components repository public, token secret, merge, `copy`, one IPA build, then `delete`.
+
 ## Providers end-state mockup, 2026-12-06 (mockup only)
 
 `docs/design/providers-final-mockups.html` (evidence class: mockup): two tabs, Streaming & downloads (22 providers, one list) and Sports (16), a provider page for each, and the in-between page (only the streaming switch) for the build where Umbrella is gone and Elementum is not. Owner's order of work: Umbrella first (to see whether our providers find sources), then Elementum with our own download-to-Drive. Nothing built; needs the rig render before it is final.

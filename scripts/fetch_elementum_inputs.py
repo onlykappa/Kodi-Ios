@@ -78,6 +78,10 @@ def verified(get,url,sha,what,mirror=None,preserved=None):
  if not kept:source_mirror.keep(source_mirror.asset_name(url),data)
  return data
 
+# Native frameworks built here (Elementum engine, AirPlay) live as releases of a separate repository, so this
+# repository's Releases page lists only the app builds.
+COMPONENTS='https://github.com/onlykappa/kodi-reimagined-components/releases/download/'
+
 def run(out,lock=None,get=fetch,modules=git_modules,airplay=None,mirror=None,preserved=None):
  if isinstance(preserved,(str,Path)):
   import provider_addons;preserved=provider_addons.preserved_store(preserved)
@@ -86,13 +90,13 @@ def run(out,lock=None,get=fetch,modules=git_modules,airplay=None,mirror=None,pre
  airplay=airplay or json.loads(AIRPLAY.read_text())['framework_release']
  if not fw.get('sha256'):return {'elementum':False,'reason':'framework release not pinned'}
  client=verified(get,lock['plugin_release']['client_zip_url'],lock['plugin_release']['client_zip_sha256'],'Elementum client',mirror,preserved)
- framework=verified(get,'https://github.com/onlykappa/Kodi-Ios/releases/download/'+fw['tag']+'/'+fw['asset'],fw['sha256'],'Elementum framework',None,preserved)
+ framework=verified(get,COMPONENTS+fw['tag']+'/'+fw['asset'],fw['sha256'],'Elementum framework',None,preserved)
  burst=verified(get,lock['burst']['url'],lock['burst']['sha256'],'Elementum Burst',mirror,preserved)
  extras={id:verified(get,x['url'],x['sha256'],id,mirror,preserved) for id,x in sorted(lock.get('extras',{}).items())}
  # Other native frameworks for Kodi.app/Frameworks, each published once per tag by its own macOS workflow.
  frameworks={}
  if airplay.get('sha256'):
-  frameworks['KodiAirPlay']=verified(get,'https://github.com/onlykappa/Kodi-Ios/releases/download/'+airplay['tag']+'/'+airplay['asset'],airplay['sha256'],'AirPlay framework',None,preserved)
+  frameworks['KodiAirPlay']=verified(get,COMPONENTS+airplay['tag']+'/'+airplay['asset'],airplay['sha256'],'AirPlay framework',None,preserved)
  out.mkdir(parents=True,exist_ok=True);modules(lock['modules'],out/'modules')
  # 'app' add-ons ship inside Kodi.app; 'profile' ones are copied into the writable add-ons folder at first start.
  for id,data in extras.items():

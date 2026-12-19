@@ -17,7 +17,7 @@ def run(inputs, output):
     lock = json.loads(source.LOCK.read_text())
     airplay = json.loads(source.AIRPLAY.read_text())['framework_release']
     framework = lock['framework_release']
-    root = 'https://github.com/onlykappa/Kodi-Ios/releases/download/'
+    root = 'https://github.com/onlykappa/kodi-reimagined-components/releases/download/'
     lookup = {
         lock['plugin_release']['client_zip_url']: inputs / 'elementum-client.zip',
         lock['burst']['url']: inputs / 'burst.zip',
