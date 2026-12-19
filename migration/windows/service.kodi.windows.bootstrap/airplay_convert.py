@@ -87,13 +87,25 @@ def encoder(ffmpeg):
     try:
         text = subprocess.run([ffmpeg, '-hide_banner', '-encoders'], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=20, creationflags=NO_WINDOW).stdout or ''
         for name in ('h264_nvenc', 'h264_qsv', 'h264_amf'):
-            if name in text:
+            # Listed is not usable: ffmpeg lists all three on every PC. PC 2026-12-18 (Intel Iris Xe, no NVIDIA card): nvenc was picked and failed at once ('Cannot load
+            # nvcuda.dll'), so every H.264 Play on TV failed. Each is tried on a short test picture; the first that encodes is used.
+            if name in text and works(ffmpeg, name):
                 found = name
                 break
     except Exception:
         pass
     _ENCODERS[ffmpeg] = found
     return found
+
+
+def works(ffmpeg, name):
+    """True when `name` encodes a quarter second of a test picture on this PC."""
+    try:
+        done = subprocess.run([ffmpeg, '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'testsrc2=size=640x360:rate=24', '-t', '0.25'] + video_args(name) + ['-f', 'null', '-'],
+                   capture_output=True, timeout=20, creationflags=NO_WINDOW)
+        return done.returncode == 0
+    except Exception:
+        return False
 
 
 def video_args(name):

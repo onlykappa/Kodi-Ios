@@ -838,6 +838,28 @@ class StreamedCast(unittest.TestCase):
         finally:
             c.stop()
 
+    def test_an_encoder_that_is_listed_but_does_not_run_is_not_used(self):
+        """PC 2026-12-18 (Intel graphics): h264_nvenc is listed by ffmpeg everywhere, was picked, and failed at once."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import airplay_convert as c
+        from unittest import mock
+
+        class Done:
+            def __init__(self, code, out=''):
+                self.returncode, self.stdout = code, out
+
+        def fake(args, **kw):
+            if '-encoders' in args:
+                return Done(0, ' V....D h264_nvenc\n V....D h264_qsv\n V....D h264_amf\n')
+            return Done(0 if 'h264_qsv' in args else 1)
+        c._ENCODERS.clear()
+        with mock.patch.object(c.subprocess, 'run', fake):
+            self.assertEqual(c.encoder('ffmpeg-x'), 'h264_qsv')
+        c._ENCODERS.clear()
+        with mock.patch.object(c.subprocess, 'run', lambda args, **kw: Done(0, ' V....D h264_nvenc\n') if '-encoders' in args else Done(1)):
+            self.assertEqual(c.encoder('ffmpeg-y'), 'libx264')
+        c._ENCODERS.clear()
+
     def test_no_background_whole_file_run_while_the_live_remux_is_on(self):
         """PC 2026-12-18: the whole-file run began 12 s into the video, before the tap, and the tap adopted it (4+ min for 1.5 GB)."""
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
