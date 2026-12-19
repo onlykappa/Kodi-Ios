@@ -159,6 +159,16 @@ def _files_list_open():
     return False
 
 
+def hide_engine_box():
+    """Windows: closes Elementum's own plain 'Buffering' progress box (window progressdialog) while the app's own card is up, so the card is what is on screen (owner run 2026-12-19: the
+    box sat on top of the finding-peers / buffering card). The card is not a progressdialog, and the numbers come from the engine's log, not from the box. True when one was closed."""
+    import xbmc
+    if xbmc.getCondVisibility('Window.IsActive(progressdialog)'):
+        xbmc.executebuiltin('Dialog.Close(progressdialog,true)')
+        return True
+    return False
+
+
 class Patience:
     """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
@@ -309,6 +319,11 @@ def stream_best(candidates, request, playback, home, gate, health=None, force=Fa
                     show(status_text(elapsed, wait), int(min(100, 100 * elapsed / max(1, wait() if callable(wait) else wait))))
                 if card:
                     card.tick(elapsed, wait() if callable(wait) else wait)
+                    if os.name == 'nt':
+                        try:
+                            hide_engine_box()
+                        except Exception:
+                            pass
             return tick
         if show:
             show(status_text(0, wait), 0)
