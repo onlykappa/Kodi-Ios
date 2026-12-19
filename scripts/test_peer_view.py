@@ -79,6 +79,12 @@ class Sheet(unittest.TestCase):
         self.assertIn('FF3A2A0A', text)
         self.assertIn('film.png', text)
 
+    def test_a_peer_download_card_never_says_drive(self):
+        import stream_quality as sq
+        words = sq.props([], 'x', '', tapped='720p', verb='peers')
+        self.assertEqual(words['hint'], 'Starting 720p from peers\u2026')
+        self.assertEqual(sq.props([], 'x', '', tapped='720p', verb='download')['hint'], 'Adding 720p to Drive\u2026')
+
 
 if __name__ == '__main__':
     unittest.main()

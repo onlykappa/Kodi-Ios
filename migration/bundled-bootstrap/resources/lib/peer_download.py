@@ -14,6 +14,7 @@ States (the state file `peer-download.json`, read by notices.downloads for Libra
   downloading  data arrives: the engine's own row takes over (notices.downloads reads /torrents/list)
   failed       nothing started: the reason, kept ten minutes so Library status can say it
 """
+import os
 import json
 import time
 import urllib.parse
@@ -367,7 +368,7 @@ def start_one(values, deps=None):
     import own_download
     import own_pipeline
     try:
-        choose, close, how = own_download._chooser(values, deps)
+        choose, close, how = own_download._chooser(values, deps, verb='peers' if os.name == 'nt' else 'download')
     except Exception as error:
         own_pipeline.line(log, 'peer download card: not opened (%s)' % type(error).__name__)
         choose, close, how = None, (lambda: None), {'sheet': None}

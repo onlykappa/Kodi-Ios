@@ -27,7 +27,9 @@ BUSY_NOTE = 'Opening %s…'
 HEAD = 'Tap a quality to play'
 # DEC-103: the same card for Download. Only these words differ; the heading, the line under it after a tap and the word inside the tapped box.
 WORDS = {'play': {'head': HEAD, 'busy': BUSY_NOTE, 'box': 'Opening\u2026'},
-         'download': {'head': 'Tap a quality to download', 'busy': 'Adding %s to Drive…', 'box': 'Adding\u2026'}}
+         'download': {'head': 'Tap a quality to download', 'busy': 'Adding %s to Drive…', 'box': 'Adding\u2026'},
+         # PC 2026-12-19: a download from peers is not added to Drive
+         'peers': {'head': 'Tap a quality to download', 'busy': 'Starting %s from peers\u2026', 'box': 'Starting\u2026'}}
 HINT = 'Best fit is highlighted'
 AUTO_HEAD = 'Picking for you'                 # Auto select on (board 1, 2026-12-08): the same card, already opening the best fit
 AUTO_BUSY = 'Opening the best fit, %s\u2026'
