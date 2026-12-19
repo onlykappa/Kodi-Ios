@@ -32,7 +32,8 @@ def parallel_searches(xbmc, log):
 
 
 def blocked(playing, crew_only, pages_open, modal, idle5):
-    """True when no search may start now: a video plays, a one-league search owns the engine, no Sports page is open, a dialog asks for a choice, or the mouse moved in the last 5 s."""
+    """True when no search may start now: a video plays, a one-league search owns the engine, neither a Sports page nor Home is shown (`pages_open`, see where()),
+    a dialog asks for a choice, or the mouse moved in the last QUIET seconds."""
     return bool(playing or crew_only or not pages_open or modal or not idle5)
 
 
@@ -46,8 +47,14 @@ def run(xbmc, xbmcgui, monitor, root, log):
         import sports_sources_prefetch
         home = xbmcgui.Window(10000)
 
+        def where():
+            """Owner 2026-12-18: sources must be found ('everything fixed including the finding sources'). A game's sites take 8-18 s to give a first stream, and the
+            search ran only while a Sports page was open, one game a minute: the game the owner opened was rarely done. It now also runs while Home is shown (the
+            person idle QUIET seconds, no video, no dialog, one game at a time, stopping the moment they act), so the live games are searched before Sports is opened."""
+            return bool(sports_presence.is_open(home) or xbmc.getCondVisibility('Window.IsActive(home)'))
+
         def busy():
-            return blocked(xbmc.Player().isPlayingVideo(), home.getProperty(CREW_ONLY), sports_presence.is_open(home),
+            return blocked(xbmc.Player().isPlayingVideo(), home.getProperty(CREW_ONLY), where(),
                            xbmc.getCondVisibility('System.HasModalDialog'), xbmc.getCondVisibility('System.IdleTime(%d)' % QUIET))
 
         def poke():
@@ -86,13 +93,13 @@ def run(xbmc, xbmcgui, monitor, root, log):
         import sports_measure
         import xbmcvfs
         measurer = sports_measure.Measurer(xbmc, xbmcgui, xbmcvfs, sports_provider.get, busy, lambda text: log('Kodi Windows ' + text))
-        shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not sports_presence.is_open(home), after=measurer.submit, priority=focused_game)
+        shared = sports_sources_prefetch.Prefetch(sports_provider.get, busy, lambda text: log('Kodi Windows sports ' + text), paused=lambda: not where(), after=measurer.submit, priority=focused_game)
         parallel = parallel_searches(xbmc, log)
         for number in range(1, parallel):      # the extra loops start a few seconds apart so each finds a different game
             threading.Thread(target=sports_sources_prefetch.watch, name='kodi-windows-sports-prefetch-%d' % (number + 1), daemon=True,
                              args=(sports_provider.get, busy, monitor.waitForAbort, lambda text: log('Kodi Windows sports ' + text)),
-                             kwargs={'poke': lambda: False, 'paused': lambda: not sports_presence.is_open(home), 'first': sports_sources_prefetch.WARM_AFTER + 4 * number, 'prefetch': shared}).start()
+                             kwargs={'poke': lambda: False, 'paused': lambda: not where(), 'first': sports_sources_prefetch.WARM_AFTER + 4 * number, 'prefetch': shared}).start()
         sports_sources_prefetch.watch(sports_provider.get, busy, monitor.waitForAbort, log=lambda text: log('Kodi Windows sports ' + text), poke=poke,
-                                      paused=lambda: not sports_presence.is_open(home), first=sports_sources_prefetch.WARM_AFTER, every=LOOK_EVERY, prefetch=shared)
+                                      paused=lambda: not where(), first=sports_sources_prefetch.WARM_AFTER, every=LOOK_EVERY, prefetch=shared)
     except Exception as error:
         log('Kodi Windows sports prefetch: not started (%s)' % type(error).__name__)
