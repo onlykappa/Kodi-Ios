@@ -596,7 +596,7 @@ def install(skin, fixture=False):
     original = skin / 'windows-original-Home.xml'
     if not original.exists():
         original.write_bytes((target / 'Home.xml').read_bytes())
-    (target / 'Home.xml').write_text(xml)
+    (target / 'Home.xml').write_text(xml, encoding='utf-8')   # not the system code page: Windows wrote cp1252 ('·') and wheel.py could not read it back
     includes = target / 'Includes_Portrait.xml'
     if includes.is_file() and not fixture:
         old = includes.read_text(encoding='utf-8')
