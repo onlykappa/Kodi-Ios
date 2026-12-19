@@ -150,11 +150,22 @@ class Recheck:
         self.stop.set()
 
 
+def _files_list_open():
+    """Windows: True while Kodi shows a list to pick a file from (Elementum's 'Files:' list for a torrent with several videos); the list is closed so it does not stay on screen."""
+    import xbmc
+    if xbmc.getCondVisibility('Window.IsActive(selectdialog)'):
+        xbmc.executebuiltin('Dialog.Close(selectdialog,true)')
+        return True
+    return False
+
+
 class Patience:
     """The wait for one swarm, read on every poll (backup_playback passes elapsed seconds against this limit).
     Data arriving keeps it going; nothing after NO_DATA_WAIT, or a buffer that stopped growing for STALL_WAIT, ends it at once so the next swarm gets its turn."""
-    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False, better=None, faster=None, ceiling=None):
+    def __init__(self, home, full, clock=time.monotonic, dead=False, spare=False, better=None, faster=None, ceiling=None, files_open=None):
         self.home, self.full, self.clock, self.dead, self.spare, self.better = home, full, clock, dead, spare, better
+        self.files_open = files_open if files_open is not None else (_files_list_open if os.name == 'nt' else None)
+        self.files_seen = False
         self.faster, self.ceiling = faster, ceiling
         self.began = self.last_pct = self.moved_at = self.connected_at = self.data_at = None
         self.pct = 0
@@ -171,6 +182,8 @@ class Patience:
         """Why the last answer ended the wait, for one log line."""
         if self.began is None:
             return 'not started'
+        if self.files_seen:
+            return 'opened a file list (a season pack), not one video'
         now = self.clock()
         if self.pct > 0:
             if now - self.moved_at >= STALL_WAIT:
@@ -184,6 +197,13 @@ class Patience:
             return 'no peers connected after %d s' % (now - self.began)
         return 'no peers or metadata after %d s' % (now - self.began)
 
+    def _files(self):
+        try:
+            self.files_seen = bool(self.files_open())
+        except Exception:
+            self.files_seen = False
+        return self.files_seen
+
     def _pct(self):
         try:
             return int(self.home.getProperty('IOSTorrent.Pct') or 0)
@@ -194,6 +214,8 @@ class Patience:
         now = self.clock()
         if self.began is None:
             self.began = self.moved_at = now
+        if self.files_open is not None and self.pct <= 0 and self._files():
+            return 0.001                      # a season pack: Elementum asks which file; that question is not progress, so the next version gets its turn
         pct = self._pct()
         if pct > self.pct:
             self.pct, self.moved_at = pct, now

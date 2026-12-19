@@ -21,8 +21,9 @@ KEYS = (['Active', 'Owner', 'Mode', 'Rows', 'Kicker', 'Title', 'Hint', 'Pct', 'B
         + ['Line.%d.%s' % (n, k) for n in range(1, MAX_LINES + 1) for k in ('Text', 'Sub', 'Count', 'State')])
 
 WORDS = {'nopeers': 'No peers answered in %(a)d s', 'silent': 'Peers answered but sent nothing in %(a)d s',
-         'stalled': 'Stopped at %(a)d %% and went quiet', 'late': 'Ran out of time at %(a)d %%', 'other': 'Did not start'}
-SUMMARY = {'nopeers': 'had no peers answering', 'silent': 'sent nothing after connecting', 'stalled': 'stalled part-way', 'late': 'ran out of time', 'other': 'did not start'}
+         'stalled': 'Stopped at %(a)d %% and went quiet', 'late': 'Ran out of time at %(a)d %%', 'other': 'Did not start',
+         'pack': 'Was a season pack, not one video'}
+SUMMARY = {'nopeers': 'had no peers answering', 'silent': 'sent nothing after connecting', 'stalled': 'stalled part-way', 'late': 'ran out of time', 'other': 'did not start', 'pack': 'was a season pack'}
 FAILED_HINT = 'Peers can be slow to find through a VPN. Another version or another service may start faster.'
 
 
@@ -246,6 +247,8 @@ def classify(reason):
         return 'silent', int(later[-1]) if later else n
     if text.startswith('buffer stalled'):
         return 'stalled', n
+    if text.startswith('opened a file list'):
+        return 'pack', 0
     if text.startswith('time ran out'):
         return 'late', n
     return 'other', n

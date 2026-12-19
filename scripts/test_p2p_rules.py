@@ -211,4 +211,18 @@ class EpisodeStreamNotAPack(unittest.TestCase):
   tried,out,err=self.run_it(self.rows(),'posix')
   self.assertEqual(len(tried),1);self.assertFalse(any('left out' in n for n in out),out)
 
+class FilesListIsNotWaiting(unittest.TestCase):
+ """PC 2026-12-19: Elementum opened its raw Files list for a pack and the loop counted it as waiting until time ran out."""
+ def test_a_files_list_ends_the_try_at_once_with_its_own_reason(self):
+  h=Home();clk=Clock();open_=[False];w=p2p.Patience(h,90,clk,files_open=lambda:open_[0])
+  self.assertEqual(w(),30);open_[0]=True;clk.t=5
+  self.assertLess(w(),1);self.assertIn('file list',w.reason())
+  import peer_card;self.assertEqual(peer_card.classify(w.reason())[0],'pack')
+  self.assertIn('season pack',peer_card.why_words('pack'))
+ def test_data_arriving_is_never_cut_by_it(self):
+  h=Home();clk=Clock();w=p2p.Patience(h,90,clk,files_open=lambda:True);h.setProperty('IOSTorrent.Pct','10');w.pct=5
+  self.assertGreater(w(),1)
+ def test_not_on_the_phone(self):
+  with patch.object(p2p.os,'name','posix'):self.assertIsNone(p2p.Patience(Home(),90,Clock()).files_open)
+
 if __name__=='__main__':unittest.main()
