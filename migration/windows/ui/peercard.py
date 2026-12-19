@@ -138,14 +138,17 @@ FOCUS = ''.join('<onload condition="String.IsEqual(Window.Property(pe.mode),%s)"
 
 
 def _generic_buttons(y):
-    out, w, gap = '', 0, 16
+    """Up to three pills in a row, each as wide as its words (a fixed width cut "My VPN is off" and "Forget home network"); the first is white and the default."""
+    out = ''
     for n, ident in enumerate(BUTTONS, 1):
-        have = '!String.IsEmpty(Window.Property(pe.b%d))' % n
-        x = PAD + (n - 1) * 232
         first = n == 1
-        out += _pill(ident, x, y, 216, p.WHITE if first else 'FF3A3A3C', own('pe.b%d' % n), INK if first else p.WHITE,
-                     '<onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown><visible>%s</visible>' % (BUTTONS[max(0, n - 2)], BUTTONS[min(2, n)], ident, ident, have))
-    return out
+        fill, ink = (p.WHITE, INK) if first else ('FF3A3A3C', p.WHITE)
+        out += ('<control type="button" id="%d"><width min="150" max="420">auto</width><height>72</height><label>[B]%s[/B]</label><font>wd_button</font>'
+                '<textcolor>%s</textcolor><focusedcolor>%s</focusedcolor><textoffsetx>32</textoffsetx><align>center</align><aligny>center</aligny><scroll>false</scroll>'
+                '<texturefocus border="36" colordiffuse="%s">%spill_72.png</texturefocus><texturenofocus border="36" colordiffuse="%s">%spill_72.png</texturenofocus>'
+                '<visible>!String.IsEmpty(Window.Property(pe.b%d))</visible></control>' % (ident, own('pe.b%d' % n), ink, ink, fill, p.MEDIA, fill, p.MEDIA, n))
+    return ('<control type="grouplist"><left>%d</left><top>%d</top><width>%d</width><height>72</height><orientation>horizontal</orientation><itemgap>16</itemgap>'
+            '<align>center</align><usecontrolcoords>false</usecontrolcoords><onup>%d</onup><ondown>%d</ondown>%s</control>' % (PAD, y, INNER, BUTTONS[0], BUTTONS[0], out))
 
 
 def _icon_block(y):

@@ -41,6 +41,7 @@ class Flow(unittest.TestCase):
         props = show.seen[0][1]
         self.assertEqual((props['pe.tone'], props['pe.b1'], props['pe.b2']), ('green', 'Cancel', 'Stream'))
         self.assertIn('VPN on', props['pe.note'])
+        self.assertTrue(props['pe.icon'].startswith('special://skin/extras/icons/'))     # a bare name would draw nothing
         self.assertEqual(props['pe.link'], 'Show addresses ›')
 
     def test_home_address_is_off_and_cancel_is_the_default(self):

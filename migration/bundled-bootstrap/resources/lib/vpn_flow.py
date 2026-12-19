@@ -10,7 +10,8 @@ import time
 import vpn_check as vc
 
 TONE = {True: 'ok', False: 'bad', None: 'unk'}
-ICON = {'green': 'arrows-up-down.png', 'amber': 'triangle-exclamation.png', 'red': 'triangle-exclamation.png', 'blue': 'house.png'}
+ICONS = 'special://skin/extras/icons/'
+ICON = {'green': 'arrow-up-arrow-down.png', 'amber': 'triangle-exclamation.png', 'red': 'triangle-exclamation.png', 'blue': 'house.png'}
 
 
 def _checks(props, checks):
@@ -19,8 +20,8 @@ def _checks(props, checks):
     return props
 
 
-def _card(tone, heading, body, buttons, note='', note_tone='', checks=(), link=''):
-    props = {'pe.tone': tone, 'pe.icon': ICON[tone], 'pe.heading': heading, 'pe.body': body, 'pe.note': note, 'pe.note.tone': note_tone or tone, 'pe.link': link}
+def _card(tone, heading, body, buttons, note='', note_tone='', checks=(), link='', icon=''):
+    props = {'pe.tone': tone, 'pe.icon': ICONS + (icon or ICON[tone]), 'pe.heading': heading, 'pe.body': body, 'pe.note': note, 'pe.note.tone': note_tone or tone, 'pe.link': link}
     for n, label in enumerate(buttons, 1):
         props['pe.b%d' % n] = label
     return _checks(props, list(checks))
@@ -52,7 +53,7 @@ def learn(profile, show, table_fn=None, address_fn=None):
             return False
         state, detail = vc.learn(profile, (table_fn or vc.adapters_ps)(), (address_fn or vc.public_address)())
         if state == 'saved':
-            show('info', _card('green', 'Home network saved', 'You can turn your VPN back on now.', ['Done'], checks=[('Home address saved', True), ('No VPN adapter in use', True)]))
+            show('info', _card('green', 'Home network saved', 'You can turn your VPN back on now.', ['Done'], icon='check.png', checks=[('Home address saved', True), ('No VPN adapter in use', True)]))
             return True
         words = ('The PC still sends its traffic through a VPN adapter (%s), so this is not your home address.' % detail) if state == 'still_on' else 'The PC could not check its internet address. Is it online?'
         again = show('info', _card('amber', 'Your VPN still looks on' if state == 'still_on' else 'The check did not work', words, ['Try again', 'Later'],
@@ -70,7 +71,7 @@ def addresses(profile, show, read=reading, **kw):
         same = bool(found['home']) and found['home'] == found['now']
         props = _card('red' if same else 'green', 'Your addresses', 'Checked just now.', ['Close', 'Check again', 'Forget home network'] if not same else ['Close', 'Check again'],
                       note=('Same address: peers would see your home address. Turn your VPN on.' if same else 'Different addresses: your home address is hidden.'), note_tone='red' if same else 'green',
-                      checks=[found['checks'][-1]] if found['checks'] else [])
+                      checks=[found['checks'][-1]] if found['checks'] else [], icon='arrow-right-arrow-left.png')
         props.update({'pe.a1.label': 'Home (saved %s)' % when if when else 'Home', 'pe.a1.value': found['home'] or 'Not saved', 'pe.a1.sub': 'Your internet provider',
                       'pe.a2.label': 'Peers would see now', 'pe.a2.value': found['now'] or 'Could not check', 'pe.a2.sub': ('Same as home' if same else ('VPN · ' + found['adapter']) if found['adapter'] else '')})
         answer = show('addr', props)
