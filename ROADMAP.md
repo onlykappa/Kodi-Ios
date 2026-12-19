@@ -1,4 +1,55 @@
-# Kodi-iOS master roadmap
+# Kodi Reimagined roadmap
+
+*Updated 2026-12-18. The old phase plan and the dated checkpoints are kept below under "History". Day-to-day detail: [docs/PROGRESS.md](docs/PROGRESS.md), [docs/ISSUES.md](docs/ISSUES.md), [docs/DECISIONS.md](docs/DECISIONS.md).*
+
+## Where we are (2026-12-18)
+
+| | iPhone | Windows |
+| --- | --- | --- |
+| **Latest build** | `build-1366` (2026-12-14), unsigned IPA | `windows-169` (2026-12-18), test build, installer |
+| **State** | Beta. Most pages tried on an iPhone 16 Pro. | Test builds. Runs on a real PC. Built from the branch `feature/windows-feel`, **not yet merged to main**. |
+| **Works without an account** | Live TV, Sports | Live TV, Sports |
+| **Needs your own account** | Streaming and downloading: AllDebrid or TorBox (Google Drive for the library) | Same |
+| **In development** | P2P streaming and downloading (Elementum is used for downloads only today) | Same |
+
+Housekeeping done: the README now covers iPhone and Windows with a preview video; build-component releases (AirPlay, portrait, glass bar, Elementum engine, kept-source backups) moved to their own components repository, so Releases lists only the app builds.
+
+## Windows: what shipped in windows-169
+
+- Show page: Starring, Crew, Videos and More Like This fill in; Down from the last episode reaches them; no previous show's episodes, art or plot while a new show loads; four-row episode list.
+- Scrolling: the mouse wheel no longer falls back to the Home pill or gets stuck.
+- Movies and TV scroll faster (opening Live no longer wipes Kodi's picture cache).
+- Downloaded shows carry their TMDb id (cast, similar, videos and Download work as on a streamed show).
+- Two-column Settings, Customisation and Streaming pages that follow the approved boards.
+- AllDebrid: when a VPN is blocked, the message says so instead of "your streaming service said no". Library prefetch waits for a listing to finish (Windows only).
+- New Live tab (Continue watching, Quick switch, Your channels, categories, channel chooser) and the approved sports pages (Live Now, game page with sources, Leagues, Upcoming).
+
+## Next, in order
+
+1. **Windows build 170** (on `feature/windows-feel`, not yet packaged): Movies and TV posters pre-cached once Home is quiet (`78863a0d`), the ESPN answer saved within the first minute so the first Sports open is not 20 to 29 seconds (`96b82fbf`), and a leftover Elementum from a crash cleared at start (`f8642bd7`). Measure first run versus second run on a fresh profile, then package. Releasing needs the owner's yes.
+2. **Windows device checks** (the owner, on a real PC): installer and in-app updater on a clean PC and self-update from an older build; Home and Movies wheel with a real mouse; Library timing on a downloaded show; double-clicking an episode row; Library > Movies > Downloaded Movies picking the right item (WIN-149).
+3. **iPhone review of shared files**, then merge the Windows work to `main` (owner approval). Shared files the Windows work changed: `live.py`, `own_pipeline.py`, `own_play.py`, `ios_library.py` and `download.py`. Each change is gated or text-only, but they need a phone check.
+4. **README pictures from the real app**: replace the Windows design boards with screenshots of the current build (Home, Movies, TV, Library, Customise, Alerts, Set up).
+5. **AirPlay on Windows** stays on hold until the owner is at a TV: `cast.session_lock` imports `fcntl`, which Windows does not have, and the AirPlay helper does not load on the test PC. (The README's feature table should say iPhone only until then.)
+6. **P2P streaming and downloading** after streams are solid.
+
+## Open owner decisions
+
+- Seeking on PC: the decision record (DEC-WIN-005) and commit `3595218b` disagree.
+- The AirPlay row in the Windows capability table.
+- Hard numeric speed targets (only baselines exist).
+- Trakt: the saved authorisation has expired (HTTP 401), so Recommended and "because you watched" rows are empty until it is signed in again.
+- Parked, not started: reordering tabs and a Search-page options list on Windows (the phone has neither).
+
+## Known issues (not fixed)
+
+- Double-clicking an episode row on Windows does not always start playback.
+- C.I.D. (one TMDb season of 1,547 episodes): source search by "S01E01" finds nothing, because copies are named by plain episode number.
+- TMDb Helper discover rows log "Error getting ..." at start and show saved copies.
+- Running Proton VPN blocks AllDebrid until the VPN is authorised in the AllDebrid account.
+
+## History (kept for the record)
+
 
 Live, Accounts and tabs (2026-12-04, branch claude/torbox-debrid, DEC-082): Live page, sports "Live channels", TMDb details, Add a playlist sheet, Tabs switches, six-tab skin bar, TorBox as second debrid with backup retry and Drive downloads are built and rig-checked; the native six-tab bar is built (kodi-glassbar-r10, kodi-ios-portrait-r37) in IPA build 1009 and not yet tried on a phone; Real-Debrid is not built. Nothing is proven on an iPhone. See [progress](docs/PROGRESS.md) and [source evidence](docs/SPORTS-SOURCE-EVIDENCE.md). No IPA, release or merge without owner approval.
 
