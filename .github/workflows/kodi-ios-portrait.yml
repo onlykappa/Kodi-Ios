@@ -46,8 +46,8 @@ jobs:
       - name: Is this build already published?
         id: need
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.COMPONENTS_TOKEN || github.token }}
+          REPO: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
           EVENT: ${{ github.event_name }}
           FROM_RUN: ${{ inputs.from_run }}
         run: |
@@ -122,8 +122,8 @@ jobs:
       # migration/ios-portrait/source-lock.json; an existing tag is never replaced, so the pin stays valid.
       - name: Publish the executable once per tag
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.COMPONENTS_TOKEN || github.token }}
+          REPO: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
           DEFAULT: ${{ github.event.repository.default_branch }}
         run: |
@@ -136,7 +136,7 @@ jobs:
           # ISSUE-332 (r33: HTTP 403 three times on a branch commit, with read-and-write workflow permissions): if the
           # tag cannot be made on this commit, it is made on the default branch. The IPA checks the executable by its
           # sha256 (source-lock.json), not by the tag's commit.
-          if ! gh release create "$tag" "$dir/Kodi-portrait-executable.zip" --repo "$REPO" --target "$SHA" --prerelease --title "$title" --notes "$notes"; then
+          if ! gh release create "$tag" "$dir/Kodi-portrait-executable.zip" --repo "$REPO" --prerelease --title "$title" --notes "$notes"; then
             echo "Could not tag $SHA; tagging the default branch ($DEFAULT) instead"
-            gh release create "$tag" "$dir/Kodi-portrait-executable.zip" --repo "$REPO" --target "$DEFAULT" --prerelease --title "$title" --notes "$notes"
+            gh release create "$tag" "$dir/Kodi-portrait-executable.zip" --repo "$REPO" --prerelease --title "$title" --notes "$notes"
           fi

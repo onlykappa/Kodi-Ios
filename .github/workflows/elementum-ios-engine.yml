@@ -34,12 +34,12 @@ jobs:
       # migration/elementum-ios/source-lock.json; an existing tag is never replaced, so the pin stays valid.
       - name: Publish the framework once per engine tag
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.COMPONENTS_TOKEN || github.token }}
+          REPO: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           tag="$(python3 -c "import json;print(json.load(open('migration/elementum-ios/source-lock.json'))['framework_release']['tag'])")"
           if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then echo "$tag already published"; exit 0; fi
           dir="$RUNNER_TEMP/elementum-ios"
-          gh release create "$tag" "$dir/elementum.framework.zip" --repo "$REPO" --target "$SHA" --prerelease \
+          gh release create "$tag" "$dir/elementum.framework.zip" --repo "$REPO" --prerelease \
             --title "Elementum engine for iPhoneOS ($tag)" --notes "$(cat "$dir/elementum.framework.zip.sha256")"

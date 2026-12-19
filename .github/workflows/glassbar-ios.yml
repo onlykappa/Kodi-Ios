@@ -26,14 +26,14 @@ jobs:
       # migration/glassbar-ios/source-lock.json; an existing tag is never replaced, so the pin stays valid.
       - name: Publish the framework once per tag
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ secrets.COMPONENTS_TOKEN || github.token }}
+          REPO: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
           SHA: ${{ github.event.pull_request.head.sha || github.sha }}
         run: |
           tag="$(python3 -c "import json;d=json.load(open('migration/glassbar-ios/source-lock.json'));print(d.get('build_tag') or d['framework_release']['tag'])")"
           if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then echo "$tag already published"; exit 0; fi
           dir="$RUNNER_TEMP/glassbar"
-          gh release create "$tag" "$dir/KodiGlassBar.framework.zip" --repo "$REPO" --target "$SHA" --prerelease \
+          gh release create "$tag" "$dir/KodiGlassBar.framework.zip" --repo "$REPO" --prerelease \
             --title "Liquid Glass tab bar for iPhoneOS ($tag)" --notes "$(cat "$dir/KodiGlassBar.framework.zip.sha256")"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:

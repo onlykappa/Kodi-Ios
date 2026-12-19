@@ -107,7 +107,7 @@ def disable_splash(system):
 
 GLASSBAR=ROOT/'migration/glassbar-ios/source-lock.json'
 EXECUTABLE=ROOT/'migration/ios-portrait/source-lock.json'
-RELEASES='https://github.com/onlykappa/Kodi-Ios/releases/download/'
+RELEASES='https://github.com/onlykappa/kodi-reimagined-components/releases/download/'
 
 def add_glassbar(app,archive):
  """Unpack KodiGlassBar.framework into Kodi.app/Frameworks (never over an existing one)."""
