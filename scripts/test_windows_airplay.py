@@ -838,6 +838,17 @@ class StreamedCast(unittest.TestCase):
         finally:
             c.stop()
 
+    def test_an_apple_tv_is_asked_for_its_pin_before_the_video_is_prepared(self):
+        """PC 2026-12-18: the scan's model is pyatv's name ('DeviceModel.AppleTV4KGen3'); the old check wanted 'AppleTV...' and the PIN came after 4.4 min of preparing."""
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf-8')
+        self.assertIn("asks_pin(device.get('model')):", text)
+        scope = {}
+        exec(text[text.index('PIN_MODELS = '):text.index('return low.startswith(PIN_MODELS)') + len('return low.startswith(PIN_MODELS)')], scope)
+        for model in ('DeviceModel.AppleTV4KGen3', 'DeviceModel.AppleTV4KGen2', 'DeviceModel.Gen4K', 'DeviceModel.Gen4', 'DeviceModel.HomePod', 'AppleTV14,1', 'AudioAccessory5,1'):
+            self.assertTrue(scope['asks_pin'](model), model)
+        for model in ('', None, 'Unknown', 'DeviceModel.Unknown', 'Hisense TV', 'Roku Ultra', 'LG webOS TV'):
+            self.assertFalse(scope['asks_pin'](model), model)
+
     def test_a_third_party_receiver_gets_h264_and_an_apple_tv_keeps_the_copied_picture(self):
         for model, third in (('AppleTV11,1', False), ('DeviceModel.AppleTV4KGen3', False), ('Unknown', False), ('', False), ('HomePod', False), ('Hisense TV', True), ('MFi_AirPlay_Device', True)):
             self.assertEqual(self.c.third_party(model), third, model)
