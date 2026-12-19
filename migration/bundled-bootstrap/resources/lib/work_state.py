@@ -700,14 +700,19 @@ def pending_cancels(debrid, leaving, now):
     return out
 
 
-def current(profile, now=None):
+def current(profile, now=None, torrents=None):
     """Refresh durable Drive transfers immediately; retain the service's other jobs and their freshness.
 
     No network calls. Rereading the queue must not revive stale conversion or torrent measurements.
-    """
+    `torrents` (notices.downloads entries): the PC passes the engine's rows read just now. The PC's service
+    (service.kodi.windows.bootstrap) never runs publish(), so without them a peer download never reached Library status
+    (PC, 2026-12-19: a P2P download ran at 9.8 MB/s while the page said "No downloaded videos here yet")."""
     import debrid_drive,transfer_control
     now=time.time() if now is None else now
     state=load(profile,now) or build({},now)
+    if torrents is not None:
+        down=[j for j in build({'torrents':torrents},now)['jobs'] if j.get('kind')=='down']
+        state=dict(state,jobs=[j for j in state.get('jobs',[]) if j.get('kind')!='down']+down)
     paused={k:transfer_control.paused(profile,k) for k in transfer_control.KINDS}
     debrid=pending_cancels(debrid_drive.load(profile),transfer_control.cancelled_copies(profile),now)
     copies=build({'debrid':debrid,'paused':paused,'slow':state.get('slow',''),'show_names':show_names(profile)},now)

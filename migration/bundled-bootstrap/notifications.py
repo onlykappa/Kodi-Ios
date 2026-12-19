@@ -301,7 +301,11 @@ def run():
    with self.lock:
     show_live=self.filter in ('all','downloads')
     import work_state
-    model=work_state.current(profile) if show_live else None
+    if show_live:      # the PC's service never writes the engine's rows into the model: read them here (as Library status does)
+     import library_status
+     torrents=library_status._pc_torrents(notices.downloads)
+     model=work_state.current(profile) if torrents is None else work_state.current(profile,torrents=torrents)
+    else:model=None
     jobs=(model or {}).get('jobs') or []
     self.downloads=[transfer_card(j) for j in jobs if j['kind']=='down']
     ups=[transfer_card(j) for j in jobs if j['kind'] in ('copy','upload')]

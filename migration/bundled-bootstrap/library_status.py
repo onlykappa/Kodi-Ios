@@ -37,12 +37,22 @@ def quality_key(height):
  except (TypeError,ValueError):return ''
  return '4k' if height>=2000 else '1440p' if height>=1400 else '1080p' if height>=1000 else '720p' if height>=700 else '480p' if height>=400 else ''
 
+def _pc_torrents(downloads):
+ """The engine's rows on the PC, where no service writes them into the status model (work_state.current); None elsewhere."""
+ try:
+  import peer_view
+  rows=downloads() if peer_view.windows() else None
+  return rows or None      # nothing on the engine: the model as it is (the PC has no saved engine rows to replace)
+ except Exception:return None
+
+
 def snapshot(profile,downloads,uploads):
  """library_view() for the page right now (never raises: an empty library on any error)."""
  # Choices not yet applied by the service show at once (it applies them before its next video).
  import work_state
  # Build 193: "preparing" and its words come from the status model, as on every other page and the bell.
- model=work_state.current(profile)
+ torrents=_pc_torrents(downloads)
+ model=work_state.current(profile) if torrents is None else work_state.current(profile,torrents=torrents)
  state=work_state.align(prepare_downloads.snapshot(profile),model)
  state=prepare_downloads.apply_to(state,prepare_downloads.pending_requests(profile),time.time())
  work=prepare_downloads.location(profile).parent/'preparing-videos'
