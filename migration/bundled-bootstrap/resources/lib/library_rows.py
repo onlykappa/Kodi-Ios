@@ -214,10 +214,19 @@ def page_properties(view, checking=False, index=None):
                 c['total'], c['ready'], c['working'], c['kept'], c['problems'], len((index or {}).get('videos', []))), xbmc.LOGINFO)
         except Exception:
             pass
+    peers = 0
+    try:   # Windows: downloads from peers are not in the Drive index, so "0 Working" and "Not checked yet" stood above a working row (PC 2026-12-19)
+        import peer_view
+        if peer_view.windows():
+            peers = sum(1 for r in rows['downloading'] if r.get('peer') or r.get('peer_line'))
+            if index is not None:
+                counts['working'] += peers
+    except Exception:
+        peers = 0
     total = sum(counts.values())
     eta = sum(float(r.get('eta_s') or 0) for group in rows.values() for r in group)
     props = {'sub': 'Kodi Downloads on Google Drive · '+(('waiting for videos to finish…' if checking == 'waiting' else 'checking now…') if checking else view['checked']),
-             'headline': '%d of %d ready'%(view['ready'],view['total']) if view['total'] else 'Not checked yet',
+             'headline': '%d of %d ready'%(view['ready'],view['total']) if view['total'] else ('%d downloading from peers'%peers if peers else 'Not checked yet'),
              'ring': ring_name(view['pct']), 'pct': str(view['pct']), 'legend': ''}
     import work_state
     remaining=work_state.remaining_text(view.get('model')) if 'model' in view else ('about '+minutes_text(eta) if eta else '')
