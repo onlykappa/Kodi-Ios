@@ -239,3 +239,24 @@ class LibraryRow(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class RealEngine(unittest.TestCase):
+    """PC 2026-12-19, VPN on, a live swarm through the real Elementum engine."""
+
+    def test_the_magnet_is_added_with_every_file_not_sent_to_the_play_redirect(self):
+        asked = []
+        engine = pd.Engine('http://127.0.0.1:18220', get=lambda url, timeout: asked.append(url) or b'', spawn=lambda work: work())
+        engine.start('magnet:?xt=urn:btih:' + 'a' * 40)
+        self.assertEqual(len(asked), 1)
+        self.assertTrue(asked[0].startswith('http://127.0.0.1:18220/torrents/add?uri=magnet%3A'), asked[0])      # /download only answered 302 to plugin://...
+        self.assertTrue(asked[0].endswith('&all=1'))
+
+    def test_a_row_just_added_at_100_percent_stalled_is_not_data(self):
+        fresh = {'id': 'A' * 40, 'name': 'x', 'status': 'Stalled', 'progress': 100.0, 'download_rate': 0, 'total_download': 0, 'size_bytes': 0}
+        self.assertEqual(pd.normal(fresh)['progress'], 0.0)
+        live = {'id': 'a' * 40, 'name': 'x', 'status': 'Downloading', 'progress': 0.2, 'download_rate': 1690.6, 'total_download': 47114003, 'size_bytes': 23320714835,
+                'seeders': 6, 'seeders_total': 21, 'peers': 2, 'peers_total': 24}
+        row = pd.normal(live)
+        self.assertEqual((row['progress'], round(row['rate'])), (0.2, round(1690.6 * 1024)))
+        self.assertEqual((row['seeders'], row['peers']), (6, 2))

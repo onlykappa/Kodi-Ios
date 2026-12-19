@@ -66,9 +66,13 @@ def _num(row, *names):
 
 
 def normal(row):
-    """One /torrents/list entry -> {id, name, progress, status, rate (bytes/s), size, seeders, peers, connected}. The field names beyond id/name/progress/status/size_bytes/download_rate
-    are not verified against the engine (the log line `peer download: engine fields` names the ones it sent), so several spellings are read."""
-    return {'id': str(row.get('id') or '').lower(), 'name': str(row.get('name') or ''), 'progress': _num(row, 'progress', 'total_progress'),
+    """One /torrents/list entry -> {id, name, progress, status, rate (bytes/s), size, seeders, peers, connected}. The engine's fields, read live on the PC 2026-12-19: added_time
+    download_rate (KB/s) id name peers peers_total progress ratio seed_time seed_time_limit seeders seeders_total seeding_time size size_bytes status status_code time_ratio
+    total_download total_upload upload_rate. `peers` / `seeders` are the connected ones, the *_total ones those the swarm knows."""
+    progress = _num(row, 'progress', 'total_progress')
+    if str(row.get('status') or '').lower() in ('stalled', 'queued', 'checking', 'finding') and not _num(row, 'total_download', 'download_rate'):
+        progress = 0.0      # PC 2026-12-19: a row just added reads 100 % "Stalled" before its file list is known; that is no data
+    return {'id': str(row.get('id') or '').lower(), 'name': str(row.get('name') or ''), 'progress': progress,
             'status': str(row.get('status') or ''), 'rate': _num(row, 'download_rate') * 1024, 'size': _num(row, 'size_bytes', 'size'),
             'seeders': _num(row, 'seeders', 'num_seeds', 'seeds'), 'peers': _num(row, 'peers', 'num_peers'),
             'connected': _num(row, 'peers_connected', 'connected_peers', 'active_peers')}
@@ -99,8 +103,10 @@ class Engine:
         return [normal(r) for r in rows or () if isinstance(r, dict)]
 
     def start(self, magnet):
-        """Hand the magnet to the engine's download route. The request answers when the file list is known (or its own 60 s wait is over), so it runs beside the loop."""
-        url = self.base + '/download?uri=' + urllib.parse.quote(magnet, safe='')
+        """Add the magnet to the engine with every file wanted: /torrents/add?uri=...&all=1, what Elementum's own web page calls for "Add all files". PC 2026-12-19
+        (VPN on, a live swarm): /download only answers 302 to plugin://plugin.video.elementum/play?background=true&uri=..., which urllib cannot follow, so no torrent was ever
+        added and every try ended "no file list after 40 s". With /torrents/add the row was there and data arrived within 2 s. Runs beside the loop."""
+        url = self.base + '/torrents/add?uri=' + urllib.parse.quote(magnet, safe='') + '&all=1'
 
         def work():
             try:
