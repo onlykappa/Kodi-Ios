@@ -94,11 +94,41 @@ class TabPreview(unittest.TestCase):
         self.assertEqual(home.PREVIEW % (14000, 'label'), 'Window(Home).Property(%s14000.label)' % tab_preview.PREFIX)
         self.assertEqual(tuple(sorted(home.HEROES.values())), tab_preview.HEROES)
 
+    def test_the_first_screen_pictures_are_fetched_at_once_heroes_first_each_once(self):
+        """Owner 2026-12-18 (fresh profile): 'still slow to open upon first open': no preview picture had been downloaded yet."""
+        values = {'Portrait.Preview.15004.0.poster': 'image://https%3a%2f%2fb/', 'Portrait.Preview.15003.1.poster': 'image://https%3a%2f%2fa2/',
+                  'Portrait.Preview.15003.0.poster': 'image://https%3a%2f%2fa1/', 'Portrait.Preview.5004.0.poster': 'image://https%3a%2f%2fa1/',
+                  'Portrait.Preview.14000.fanart': 'image://https%3a%2f%2fhero/', 'Portrait.Preview.14000.label': 'Title',
+                  'Portrait.Preview.15003.2.poster': '', 'Portrait.Preview.15003.3.poster': 'special://skin/x.png', 'Portrait.Preview.15003.4.poster': 'https://plain/p.jpg'}
+        self.assertEqual(tab_preview.first_pictures(values), ['image://https%3a%2f%2fhero/', 'image://https%3a%2f%2fa1/', 'image://https%3a%2f%2fa2/',
+                                                              'https://plain/p.jpg', 'image://https%3a%2f%2fb/'])
+        opened, logs = [], []
+
+        class Handle:
+            def close(self):
+                pass
+
+        def open_file(path):
+            opened.append(path)
+            if 'b/' in path:
+                raise OSError('offline')
+            return Handle()
+        got = tab_preview.warm(values, open_file, lambda: False, logs.append, workers=1)
+        self.assertEqual(opened[-1], 'image://https%3a%2f%2fb/')
+        self.assertIn('image://https%3A%2F%2Fplain%2Fp.jpg/', opened)    # a plain address goes through Kodi's image:// form (that caches it)
+        self.assertEqual(got, 4)
+        self.assertTrue(logs[0].startswith('Kodi Windows tab previews: 4 first-screen pictures in the picture cache in'))
+        self.assertTrue(logs[0].endswith(', 1 failed'))
+        opened.clear()
+        self.assertEqual(tab_preview.warm(values, open_file, lambda: True, logs.append), 0)   # a video plays: nothing fetched
+        self.assertEqual(opened, [])
+
     def test_the_service_publishes_them_first(self):
         text = (root / 'service.kodi.windows.bootstrap/service.py').read_text(encoding='utf-8')
         run = text[text.index('def run():'):]
         self.assertIn('tab_preview.publish(xbmcgui.Window(10000)', run)
         self.assertLess(run.index('tab_preview.publish'), run.index('elementum_stale.clear'))
+        self.assertLess(run.index('target=tab_preview.warm'), run.index('elementum_stale.clear'))   # and their pictures straight after
 
 
 if __name__ == '__main__':

@@ -700,7 +700,10 @@ def run():
     monitor = xbmc.Monitor()
     try:   # first of all: Home's heroes and rows drawn from their saved copies while Kodi still starts one Python plugin per list (owner 2026-12-18: "needs to be instant")
         import tab_preview
-        tab_preview.publish(xbmcgui.Window(10000), os.path.join(str(root), 'addons', SKIN, '1080i'), str(profile), lambda text: xbmc.log(text, xbmc.LOGINFO))
+        _previews = tab_preview.publish(xbmcgui.Window(10000), os.path.join(str(root), 'addons', SKIN, '1080i'), str(profile), lambda text: xbmc.log(text, xbmc.LOGINFO))
+        import threading as _threading   # their pictures now, while the start-up cover and the first-run checklist are up (a new profile has none of them)
+        _threading.Thread(target=tab_preview.warm, args=(_previews, xbmcvfs.File, lambda: xbmc.getCondVisibility('Player.HasVideo'), lambda text: xbmc.log(text, xbmc.LOGINFO)),
+                          name='kodi-windows-first-pictures', daemon=True).start()
     except Exception as error:
         xbmc.log('Kodi Windows tab previews: unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
     try:   # before Elementum starts its daemon (about 10 s later): a daemon a crashed Kodi left behind holds its port and makes the new one restart in a loop
