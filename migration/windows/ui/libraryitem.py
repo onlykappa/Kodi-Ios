@@ -50,8 +50,9 @@ def column():
         peer += tile(X0 + (n % 4) * (tw + gap), tw, P('peer%d.label' % n), P('peer%d.value' % n)).replace('<top>0</top>', '<top>%d</top>' % (n // 4 * (120 + gap)), 1).replace(
             '<top>12</top>', '<top>%d</top>' % (12 + n // 4 * (120 + gap)), 1).replace('<top>52</top>', '<top>%d</top>' % (52 + n // 4 * (120 + gap)), 1)
     hy = 2 * 120 + gap + 16
-    peer += p.image(X0, hy, INNER, 64, p.MEDIA + 'row_only.png', '33FF9F0A', border=43)
-    peer += u.text(p, X0 + 24, hy, INNER - 48, 64, P('peer.hint'), 'wd_caption', 'FFFF9F0A')
+    # a dark amber card with light amber words, drawn only while the download is not running well (peer_view.hint_for)
+    hint = p.image(X0, 0, INNER, 64, p.MEDIA + 'row_only.png', 'FF3A2A0A', border=43) + u.text(p, X0 + 24, 0, INNER - 48, 64, P('peer.hint'), 'wd_caption', 'FFFFD28A')
+    peer += '<control type="group"><top>%d</top><width>%d</width><height>64</height><visible>%s</visible>%s</control>' % (hy, W, u.has('peer.hint'), hint)
     out += item(hy + 64 + 24, peer, u.has('peer'))
     for rows in (4, 5):
         facts = p.image(X0, 0, INNER, rows * FACT_H, p.MEDIA + 'row_only.png', u.SURF2, border=43)
@@ -85,6 +86,7 @@ def xml():
     body += p.image(0, 0, W, H, p.MEDIA + 'white.png', 'F20B0B0C')
     body += p.image(PX, PY, PW, PH, p.MEDIA + 'r27.png', p.SURFACE, border=27)
     body += p.image(X0, top + PAD, 150, 225, p.MEDIA + 'white.png', u.SURF2, diffuse=p.MEDIA + 'poster27.png')
+    body += u.glyph(p, X0 + 75, top + PAD + 112, 56, 'film.png', p.GREY, '<visible>%s</visible>' % u.neg(u.has('poster')))   # no poster found: a film glyph on the dark card, not a blank one
     body += p.image(X0, top + PAD, 150, 225, P('poster'), p.WHITE, '', '>scale', p.MEDIA + 'poster27.png', background=True)
     tx = X0 + 150 + 30
     body += p.textbox(tx, top + PAD, PX + PW - PAD - 130 - tx, 120, P('title'), 'wd_page', p.WHITE)
@@ -96,7 +98,7 @@ def xml():
         key = 'step%d.' % i
         x = X0 + i * (cw + 20)
         body += u.id_bar(p, lp.STEP_BARS + i, x, sy, cw, 8, P(key + 'tint'), texture='pill11.png', border=4)
-        body += p.label(x, sy + 16, cw, 70, P(key + 'label'), 'wd_button' if i == 2 else 'wd_caption', p.WHITE if i == 2 else p.GREY, 'left',
+        body += p.label(x, sy + 16, cw, 70, P(key + 'label'), 'wd_caption', p.GREY, 'left',
                         '<wrapmultiline>true</wrapmultiline><aligny>top</aligny><scroll>false</scroll>')
     cy = sy + 110
     by = top + PH - PAD - 96

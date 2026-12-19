@@ -58,6 +58,26 @@ def left_text(seconds):
     return 'about %d h %d min' % (minutes // 60, minutes % 60) if minutes % 60 else 'about %d h' % (minutes // 60)
 
 
+def short_left(seconds):
+    """A tile is narrow: '<1 min', '6 min', '1 h 20 min'; '' when it cannot be told."""
+    seconds = float(seconds or 0)
+    if seconds <= 0:
+        return ''
+    if seconds < 60:
+        return '<1 min'
+    minutes = int(round(seconds / 60.0))
+    if minutes < 60:
+        return '%d min' % minutes
+    return '%d h %d min' % (minutes // 60, minutes % 60) if minutes % 60 else '%d h' % (minutes // 60)
+
+
+def hint_for(live):
+    """The VPN hint, only while the download is not running well (nothing arriving, or nobody connected); '' otherwise."""
+    if live.get('state') in ('paused', 'paused_by_you') or live.get('paused'):
+        return ''
+    return HINT if float(live.get('rate') or 0) <= 0 or int(live.get('peers') or 0) <= 0 else ''
+
+
 def row_line(d):
     """The row's second line for a torrent the engine has: moving, paused, or waiting for peers."""
     size, progress = float(d.get('total') or 0), float(d.get('progress') or 0)
@@ -95,7 +115,7 @@ def tiles(live, size=0):
     paused = live.get('state') in ('paused', 'paused_by_you') or bool(live.get('paused'))
     return [('Down', 'Paused' if paused else rate_text(live.get('rate'))), ('Up', rate_text(live.get('up_rate'))),
             ('Peers', '%d of %d' % (int(live.get('peers') or 0), int(live.get('peers_total') or 0))), ('Seeds', '%d' % int(live.get('seeders') or 0)),
-            ('Done', size_text(done)), ('Time left', ('—' if paused else left_text(live.get('eta_s')) or 'working it out')),
+            ('Done', size_text(done)), ('Time left', ('—' if paused else short_left(live.get('eta_s')) or 'working out')),
             ('Started', clock(live['added']) if float(live.get('added') or 0) > 0 else '—'), ('Saved to', 'Library')]
 
 

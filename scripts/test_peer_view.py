@@ -64,6 +64,21 @@ class Sheet(unittest.TestCase):
         self.assertIn('Window().Property(peer.hint)', text)
         ET.fromstring(text.split('?>', 1)[1])
 
+    def test_tile_time_is_short_and_the_hint_only_shows_when_it_stalls(self):
+        self.assertEqual([pv.short_left(x) for x in (0, 30, 360, 4800, 7200)], ['', '<1 min', '6 min', '1 h 20 min', '2 h'])
+        self.assertEqual(dict(pv.tiles({'rate': 1e6, 'peers': 3, 'eta_s': 360}))['Time left'], '6 min')
+        self.assertEqual(pv.hint_for({'rate': 4e6, 'peers': 14}), '')
+        self.assertEqual(pv.hint_for({'rate': 0, 'peers': 14}), pv.HINT)
+        self.assertEqual(pv.hint_for({'rate': 4e6, 'peers': 0}), pv.HINT)
+        self.assertEqual(pv.hint_for({'rate': 0, 'peers': 0, 'paused': True}), '')
+
+    def test_the_sheet_draws_a_dark_hint_card_shown_only_with_a_hint_and_a_poster_fallback(self):
+        import libraryitem
+        text = libraryitem.xml()
+        self.assertNotIn('33FF9F0A', text)
+        self.assertIn('FF3A2A0A', text)
+        self.assertIn('film.png', text)
+
 
 if __name__ == '__main__':
     unittest.main()

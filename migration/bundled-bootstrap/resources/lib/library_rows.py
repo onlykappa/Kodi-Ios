@@ -421,7 +421,7 @@ def details(row, view):
     if live and live.get('kind') == 'down' and live.get('peer'):
         import peer_view
         if peer_view.windows():      # Windows P2P board (owner approved 2026-12-19): the sheet of a download from peers
-            sheet.update(peer=peer_view.tiles(live, row.get('size')), peer_hint=peer_view.HINT, steps=peer_view.steps(live),
+            sheet.update(peer=peer_view.tiles(live, row.get('size')), peer_hint=peer_view.hint_for(live), steps=peer_view.steps(live),
                          status='Downloading from peers', sentence='',
                          actions=[a if a[1] != 'cancel' else ('Cancel download', 'cancel') for a in sheet['actions']])
     sheet['live'] = live

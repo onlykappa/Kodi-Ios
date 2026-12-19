@@ -181,6 +181,7 @@ def run(args=()):
    for n,(label,tint) in enumerate(s.get('steps',[])):
     self.setProperty('step%d.label'%n,label);self.setProperty('step%d.tint'%n,tint)
     pct=(100 if self.row['state']=='ready' else float(s.get('bar') or 0)) if n==2 else (100 if tint=='FF30D158' else 50)
+    if s.get('peer') and n==1:pct=float((s.get('live') or {}).get('pct') or (s.get('live') or {}).get('progress') or 0)   # a download from peers: the bar is the real percentage
     # Build 194: Kodi cannot size a progress bar from a window property, so the script sets each step bar.
     self.guard.percent(library_page.STEP_BARS+n,pct)
    for k in ('title','text','button'):self.setProperty('need.'+k,s.get('need',{}).get(k,''))
@@ -242,7 +243,7 @@ def run(args=()):
      fresh=self.fresh() if self.fresh else None
      if fresh:self.sheet,self.row=fresh
      elif self.fresh:
-      self.sheet=dict(self.sheet,live={'state':'stale','line':'Updating…'},status='Updating…',actions=[])
+      self.sheet=dict(self.sheet,live={'state':'stale','line':'Updating…'},status='Updating…',actions=self.sheet['actions'] if self.sheet.get('peer') else [])   # a peer download keeps its Pause and Cancel when one refresh misses the row
      self.show(self.sheet)
     except Exception as error:
      import diagnostics;xbmc.log('Library status sheet: %s: %s'%(type(error).__name__,diagnostics.error_text(error)),xbmc.LOGWARNING)
