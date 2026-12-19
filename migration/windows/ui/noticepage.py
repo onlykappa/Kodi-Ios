@@ -73,6 +73,36 @@ def sidebar():
     return out
 
 
+ROW_X, ROW_W, TEXT_X = 54, LIST_W - 108, 194      # a message card in the list, and where its words start (beside the 81 tile)
+TITLE_W = ROW_X + ROW_W - TEXT_X - 190 - 20 - 40     # beside the time and the chevron
+
+
+def rows(grouplist):
+    """The message rows' words start beside the tile and use the card's width. (The full-width page moved a row's title and its divider towards the middle as if
+    they were centred: a stretch rule meant for buttons; on the PC the title read 'Update available: buil'. The text box kept the phone's width.)"""
+    for part in grouplist.findall('control'):
+        if 'msg.' not in (part.findtext('visible') or ''):
+            continue
+        for c in part.findall('control'):
+            label, kind = c.findtext('label') or '', c.get('type')
+            if kind == 'grouplist' and c.find("control[@type='label']") is not None and '.title)' in (c.find("control[@type='label']").findtext('label') or ''):
+                fullwidth._set(c, 'left', TEXT_X)
+                fullwidth._set(c, 'width', TITLE_W)
+                for inner in c.findall("control[@type='label']"):
+                    width = inner.find('width')
+                    if width is not None and width.get('max'):
+                        width.set('max', str(TITLE_W - 100 if (c.findtext('visible') or '').startswith('!String.IsEmpty') else TITLE_W))      # the chip's variant leaves it room
+            elif kind == 'textbox' and '.title)' in label:
+                fullwidth._set(c, 'left', TEXT_X)
+                fullwidth._set(c, 'width', TITLE_W)
+            elif kind == 'textbox' and '.text)' in label:
+                fullwidth._set(c, 'left', TEXT_X)
+                fullwidth._set(c, 'width', ROW_X + ROW_W - TEXT_X - 32)
+            elif kind == 'image' and c.findtext('height') == '3':
+                fullwidth._set(c, 'left', TEXT_X)
+                fullwidth._set(c, 'width', ROW_X + ROW_W - TEXT_X)
+
+
 def place(page_xml):
     head, _, body = page_xml.partition('\n<window')
     root = ET.fromstring('<window' + body)
@@ -91,6 +121,7 @@ def place(page_xml):
     fullwidth._set(grouplist, 'left', LIST_X)
     fullwidth.widen(grouplist, 1848, LIST_W - 1848)
     grouplist.find('width').text = str(LIST_W)
+    rows(grouplist)
     if grouplist.find('onleft') is None:
         ET.SubElement(grouplist, 'onleft').text = '9101'
     index = list(column).index(grouplist)

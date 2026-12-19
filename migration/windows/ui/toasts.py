@@ -21,7 +21,7 @@ CONDITION = '![%s]' % ' | '.join(QUIET)
 # with the kind's glyph, an eyebrow naming the kind (KODI REIMAGINED, DOWNLOAD, DRIVE, NEEDS YOU), the heading, the text and "now". Kodi shows one at a time and
 # queues the rest. While a video plays full screen only problems and game alerts show (the rest are kept on the Notifications page). The kind travels in the icon
 # Kodi is given (notices.toast picks it); Kodi's own warning and error icons are problems.
-CARD_X, CARD_Y, CARD_W, CARD_H = 1920 - 48 - 560, 48, 560, 156
+CARD_X, CARD_Y, CARD_W, CARD_H = 1920 - 48 - 560, 128, 560, 156     # under the header's round buttons (PC 2026-12-19: at 48 it covered the bell and power)
 KINDS = (   # (test on the icon, eyebrow, tile tint, glyph)
     ('String.Contains(Control.GetLabel(400),triangle-exclamation) | String.Contains(Control.GetLabel(400),Error) | String.Contains(Control.GetLabel(400),Warning)',
      'NEEDS YOU', 'FF453A', 'triangle-exclamation.png'),
@@ -47,12 +47,12 @@ def card():
     other = '![%s]' % ' | '.join('[%s]' % k[0] for k in KINDS)
     for test, eyebrow, tint, glyph in KINDS:
         cond = '<visible>%s</visible>' % test
-        out += image(22, 22, 60, 60, MEDIA + 'r21.png', '33' + tint, cond, '16') + image(37, 37, 30, 30, ICONS + glyph, 'FF' + tint, cond + '<aspectratio>keep</aspectratio>')
+        out += image(22, 22, 60, 60, MEDIA + 'r21.png', '33' + tint, cond, '16') + image(30, 30, 44, 44, ICONS + glyph, 'FF' + tint, cond + '<aspectratio>keep</aspectratio>')
         out += label(100, 18, 300, 30, eyebrow, 'wd_caption', '99EBEBF5', cond)
     cond = '<visible>%s</visible>' % other
     out += image(22, 22, 60, 60, MEDIA + 'r21.png', 'FF2C2C2E', cond, '16') + image(22, 22, 60, 60, '$INFO[Control.GetLabel(400)]', 'FFFFFFFF',
                                                                                    '<visible>%s + !String.StartsWith(Control.GetLabel(400),Default) + !String.IsEmpty(Control.GetLabel(400))</visible><aspectratio>keep</aspectratio>' % other)
-    out += image(37, 37, 30, 30, ICONS + 'bell.png', 'FFFFFFFF', '<visible>%s + [String.StartsWith(Control.GetLabel(400),Default) | String.IsEmpty(Control.GetLabel(400))]</visible><aspectratio>keep</aspectratio>' % other)
+    out += image(30, 30, 44, 44, ICONS + 'bell.png', 'FFFFFFFF', '<visible>%s + [String.StartsWith(Control.GetLabel(400),Default) | String.IsEmpty(Control.GetLabel(400))]</visible><aspectratio>keep</aspectratio>' % other)
     out += label(100, 18, 300, 30, 'KODI REIMAGINED', 'wd_caption', '99EBEBF5', cond)
     out += label(CARD_W - 22 - 100, 18, 100, 30, 'now', 'wd_caption', '99EBEBF5', '<align>right</align>')
     out += label(100, 50, CARD_W - 122, 44, '[B]$INFO[Control.GetLabel(401)][/B]', 'wd_body', 'FFFFFFFF', '<scroll>false</scroll>')

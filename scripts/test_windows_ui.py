@@ -2862,7 +2862,7 @@ class WindowsNotifications(unittest.TestCase):
         text = toasts.window()
         root = ET.fromstring(text.split('\n', 2)[2])
         group = root.find('controls').find('control')
-        self.assertEqual((int(group.findtext('left')) + int(group.findtext('width')), group.findtext('top')), (1920 - 48, '48'))
+        self.assertEqual((int(group.findtext('left')) + int(group.findtext('width')), group.findtext('top')), (1920 - 48, '128'))      # under the header's buttons
         for word in ('NEEDS YOU', 'DOWNLOAD', 'DRIVE', 'KODI REIMAGINED'):
             self.assertIn(word, text)
         shown = group.findtext('visible')
