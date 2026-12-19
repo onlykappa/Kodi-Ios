@@ -2848,6 +2848,55 @@ class PlayOnTVPages(unittest.TestCase):
             self.assertEqual(playontv.install(tmp), [])
 
 
+class WindowsNotifications(unittest.TestCase):
+    """Owner approved 2026-12-19: 40 Design/windows-notifications-board/page.png and toasts.png."""
+
+    def load(self, name):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location('win_' + name, ROOT / ('migration/windows/ui/%s.py' % name))
+        module = importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
+        return module
+
+    def test_the_toast_is_a_card_at_the_top_right_with_the_kind_and_quiet_over_a_video(self):
+        toasts = self.load('toasts')
+        text = toasts.window()
+        root = ET.fromstring(text.split('\n', 2)[2])
+        group = root.find('controls').find('control')
+        self.assertEqual((int(group.findtext('left')) + int(group.findtext('width')), group.findtext('top')), (1920 - 48, '48'))
+        for word in ('NEEDS YOU', 'DOWNLOAD', 'DRIVE', 'KODI REIMAGINED'):
+            self.assertIn(word, text)
+        shown = group.findtext('visible')
+        self.assertIn('Magneto', shown)                       # still quiet for Elementum housekeeping and add-on updates
+        self.assertIn('Window.IsActive(fullscreenvideo)', shown)
+        self.assertIn('Control.GetLabel(401),Game', shown)    # games and problems still show over a video
+        for ident in ('400', '401', '402'):
+            self.assertIsNotNone(root.find(".//control[@id='%s']" % ident))
+        with tempfile.TemporaryDirectory() as skin:
+            (Path(skin) / '1080i').mkdir()
+            (Path(skin) / '1080i' / 'DialogNotification.xml').write_text('<window/>', encoding='utf-8')
+            self.assertEqual(toasts.install(skin), ['DialogNotification.xml'])
+            self.assertEqual(toasts.install(skin), [])
+
+    def test_the_page_has_the_filters_on_the_left_and_the_list_on_the_right(self):
+        sys.path.insert(0, str(ROOT / 'migration/bundled-bootstrap/resources/lib'))
+        import portrait as p
+        import notifications_skin
+        fullwidth = self.load('fullwidth')
+        noticepage = self.load('noticepage')
+        column = self.load('column')
+        shared = fullwidth.place(column.wrap(notifications_skin.page(p)))      # as the install builds it: the phone page, centred, then stretched
+        out = noticepage.place(shared)
+        root = ET.fromstring(out.split('\n', 2)[2])
+        ids = [c.get('id') for c in root.iter('control') if c.get('id')]
+        for ident in ('9001', '9002', '9101', '9102', '9103', '9104', '9300'):
+            self.assertEqual(ids.count(ident), 1, ident)
+        listing = root.find(".//control[@id='9300']")
+        self.assertEqual((listing.findtext('left'), listing.findtext('width')), (str(noticepage.LIST_X), str(noticepage.LIST_W)))
+        for key in ('count.all', 'count.general', 'count.downloads', 'count.problems', 'live.count'):
+            self.assertIn('Window().Property(%s)' % key, out)
+        self.assertEqual(noticepage.place(out) if noticepage.MARK not in out else out, out)
+
+
 class PreparingBoltCard(unittest.TestCase):
     """Approved board v4: the bolt sits in the Preparing card's top-right corner and one grey line under Stop, both only at stage 1 with a method said."""
 
