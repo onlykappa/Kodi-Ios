@@ -8,7 +8,10 @@ current, an older one as "Updating" while the new one loads), so saving one is a
 
 This asks ESPN FIRST seconds after start (after Home's own start-up work), with a TIMEOUT per try and up to TRIES tries RETRY seconds apart, then again every EVERY seconds
 (under SHOW_SAVED, so a page opened later still finds a current answer). It never asks while a video plays or while a Sports page is open (the page asks itself), and never
-starts a second fetch while one is still running. Compatible with Kodi's embedded Python 3.8."""
+starts a second fetch while one is still running.
+
+After each saved answer the league logos and the crests of its live and upcoming games are fetched into the files the pages read (the phone's sports_crest_warm,
+which the PC service never ran either: owner 2026-12-18 "the images took a min to appear"). Anything already on disk is skipped. Compatible with Kodi's embedded Python 3.8."""
 import os
 import sys
 import threading
@@ -19,6 +22,7 @@ TIMEOUT = 30.0      # seconds one fetch may take before it counts as failed (it 
 RETRY = 15          # seconds between tries when ESPN did not answer
 TRIES = 3
 EVERY = 540         # seconds between later fetches: under sports_espn.SHOW_SAVED (600), so a saved answer is always drawn as current
+PICTURES_CAP = 120.0   # seconds the logos and crests may take after a saved answer (the phone's background run uses the same)
 BUSY_WAIT = 30      # seconds to look again when a video plays or a Sports page is open
 
 
@@ -47,7 +51,7 @@ def fetch_once(refresh, timeout=TIMEOUT, running=None, clock=time.monotonic):
     return outcome.get('result', 'error Unknown'), clock() - began
 
 
-def keep(refresh, busy, wait, log, live=lambda: 0, first=FIRST, tries=TRIES, retry=RETRY, every=EVERY, timeout=TIMEOUT):
+def keep(refresh, busy, wait, log, live=lambda: 0, first=FIRST, tries=TRIES, retry=RETRY, every=EVERY, timeout=TIMEOUT, after=None):
     """The loop. `wait(seconds)` returns True when Kodi is closing; `busy()` is True while a video plays or a Sports page is open."""
     if wait(first):
         return
@@ -63,6 +67,11 @@ def keep(refresh, busy, wait, log, live=lambda: 0, first=FIRST, tries=TRIES, ret
                 if not said:
                     said = True
                     log('Kodi Windows sports: ESPN answer saved in %.1f s, %d live (try %d)' % (seconds, live(), attempt))
+                if after is not None:   # the pictures of what was just saved (skips what is on disk); never stops the loop
+                    try:
+                        after()
+                    except Exception as error:
+                        log('Kodi Windows sports: pictures not fetched (%s)' % type(error).__name__)
                 break
             log('Kodi Windows sports: ESPN answer not saved (%s after %.1f s, try %d of %d)' % (result, seconds, attempt, tries))
             if result == 'running' or attempt == tries or wait(retry):
@@ -92,6 +101,11 @@ def run(xbmc, xbmcgui, monitor, root, log):
 
         def busy():
             return bool(xbmc.Player().isPlayingVideo() or sports_presence.is_open(home))
-        keep(refresh, busy, monitor.waitForAbort, log, live=live)
+        def pictures():
+            import sports_crest_warm
+            import xbmcvfs
+            games = list(provider.live_games()) + list(provider.upcoming_games())
+            sports_crest_warm.warm(xbmcvfs.translatePath('special://profile/'), games, cap=PICTURES_CAP, log=lambda text: log('Kodi Windows ' + text))
+        keep(refresh, busy, monitor.waitForAbort, log, live=live, after=pictures)
     except Exception as error:
         log('Kodi Windows sports: early ESPN answer not started (%s)' % type(error).__name__)
