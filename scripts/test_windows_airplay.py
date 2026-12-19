@@ -1602,6 +1602,33 @@ class LiveRemux(unittest.TestCase):
         import airplay_stream as st
         self.st = st
 
+    def test_ts_pieces_start_at_the_press_while_tvs_are_searched(self):
+        """Owner 2026-12-18 ('could be quicker'): the 6-9 s TV search ran before the video was started. TS pieces do not depend on the TV, so they start at the press."""
+        c = self.st.StreamConverter.__new__(self.st.StreamConverter)
+        c.kind, c.adopt = 'ts', None
+        self.assertTrue(c.early())
+        c.kind = 'fmp4'
+        self.assertFalse(c.early())          # fMP4: the picture may depend on the TV (H.264 only for a remembered one)
+        c.kind, c.adopt = 'ts', '/made/in/the/background'
+        self.assertFalse(c.early())          # an adopted background file: nothing to start
+        ui = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf-8')
+        flow = ui[ui.index('    def flow():'):]
+        self.assertLess(flow.index('begin_early()'), flow.index("helper.call({'cmd': 'scan'"))
+        self.assertIn("box, worker = early.pop('box'), early.pop('worker')", ui)      # the pick waits for the run started at the press, never a second one
+        self.assertIn('with making:', ui)
+
+    def test_a_stop_during_the_early_start_ends_it_quietly(self):
+        import threading
+        with tempfile.TemporaryDirectory() as folder:
+            c = self.st.StreamConverter.__new__(self.st.StreamConverter)
+            c.folder, c.process, c.server, c.adopt = folder, None, None, None
+            c.cancelled = threading.Event()
+            c.stop()
+            self.assertTrue(c.cancelled.is_set())
+            text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/airplay_stream.py').read_text(encoding='utf-8')
+            self.assertIn('if self.cancelled.is_set() or process is None:', text)
+            self.assertIn('stopped while the server was being opened', text)
+
     def test_it_is_on_with_ts_pieces_unless_switched_off(self):
         """Owner 2026-12-18: the live route played in 22 s with the whole length and seeks; the build has it on."""
         with tempfile.TemporaryDirectory() as profile:

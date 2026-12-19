@@ -310,6 +310,10 @@ class StreamConverter(airplay_convert.Converter):
     live = True
     kind = 'fmp4'
 
+    def early(self):
+        """True when the picture made does not depend on the TV, so it can start at the press, while TVs are searched (TS pieces: HEVC is made H.264 for every TV)."""
+        return self.kind == 'ts' and not self.adopt
+
     def start(self):
         if self.adopt:
             return super().start()      # the service already made (or is making) the whole file: wait for that, as before
@@ -341,11 +345,12 @@ class StreamConverter(airplay_convert.Converter):
                 made, ended = segments_in(read_playlist(self.folder))
                 if made >= CUSHION or ended:
                     break
-                if self.cancelled.is_set():
+                process = self.process
+                if self.cancelled.is_set() or process is None:      # stop() may run on another thread now that this starts at the press (Back while TVs are searched)
                     self.log('stream: cancelled before the first segments')
                     return None
-                if self.process.poll() is not None and not made:
-                    self.log('stream: ffmpeg stopped (code %s): %s' % (self.process.returncode, self._error()))
+                if process.poll() is not None and not made:
+                    self.log('stream: ffmpeg stopped (code %s): %s' % (process.returncode, self._error()))
                     return None
                 if time.monotonic() > deadline:
                     self.log('stream: no segments after %d s' % WAIT)
@@ -357,8 +362,14 @@ class StreamConverter(airplay_convert.Converter):
                 # Owner 2026-12-15 (a 4K AV1 film, 9.8 GB, re-encoded): 3 segments took 77 s, the TV played 12 s, ran out of picture and stopped. A source that has to be re-encoded
                 # more slowly than it plays can never be fed to the TV without gaps: say so instead of starting it.
                 self.log('stream: this video is re-encoded at %.2fx, slower than it plays: the whole file is made first instead' % speed)
-                self.process.kill()
-                self.process = None
+                process, self.process = self.process, None
+                if process is not None:
+                    try:
+                        process.kill()
+                    except Exception:   # noqa: BLE001
+                        pass
+                if self.cancelled.is_set():
+                    return None
                 # Now that this route is the default (2026-12-18), a picture this PC cannot make in time still plays: the whole-file route (it starts later, without gaps)
                 return airplay_convert.Converter.start(self)
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))
@@ -378,6 +389,9 @@ class StreamConverter(airplay_convert.Converter):
             self.seekable = exact is not None and self.kind == 'ts'      # fMP4 pieces share one init file and a run's own timeline: jumps are made only for TS pieces
             self.server, port = serve_folder(self.folder, log=self.log, activity=self.activity, duration=self.duration or None, ready=self.piece_ready,
                                              playlist=exact if self.seekable else None)
+            if self.cancelled.is_set():      # stopped while the server was being opened
+                self.stop()
+                return None
             threading.Thread(target=self._watch, name='kodi-windows-hls-watch', daemon=True).start()
             import airplay_spike
             return 'http://%s:%d/index.m3u8' % (airplay_spike.local_address(), port)

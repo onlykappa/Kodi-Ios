@@ -305,22 +305,19 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
         return False
 
     cache = []
+    making = threading.Lock()
+    early = {}
 
     def link_for():
         """The address the TV gets: `url` itself, or what it returns (the relay starts only now, after a TV was chosen; one per play)."""
         if not callable(url):
             return url
-        if not cache:
-            cache.append(url())
-        return cache[0]
+        with making:      # the early start (begin_early) and the pick never make it twice
+            if not cache:
+                cache.append(url())
+            return cache[0]
 
-    def link_for_cancellable(maker):
-        """link_for() on a worker thread, so Stop (or Back) on the card works while the video is being prepared (owner 2026-12-15, build 154: Stop did nothing for as long as the file took,
-        because this thread was the one waiting for it). False when the person backed out: the converter is told to stop and its download and ffmpeg end."""
-        if cache or not callable(url):
-            return link_for()
-        box = {}
-
+    def preparing(box):
         def make():
             try:
                 box['link'] = link_for()
@@ -329,6 +326,31 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
         worker = threading.Thread(target=make, name='kodi-windows-play-on-tv-prepare')
         worker.daemon = True
         worker.start()
+        return worker
+
+    def begin_early():
+        """Owner 2026-12-18 ('could be quicker'): the TV search took 6-9 s and the video was only started after the pick. A converter whose picture does not depend on the TV (TS pieces:
+        an HEVC picture is made H.264 for every TV) starts at the press, so the first pieces are made while the TVs are searched. Backing out stops it as before (start() -> stop())."""
+        maker = getattr(url, '__self__', None)
+        try:
+            ok = kind == 'convert' and maker is not None and callable(getattr(maker, 'early', None)) and maker.early()
+        except Exception:   # noqa: BLE001
+            ok = False
+        if ok:
+            log('timeline %s: preparing the video while the TVs are searched' % stamp())
+            early['box'] = {}
+            early['worker'] = preparing(early['box'])
+
+    def link_for_cancellable(maker):
+        """link_for() on a worker thread, so Stop (or Back) on the card works while the video is being prepared (owner 2026-12-15, build 154: Stop did nothing for as long as the file took,
+        because this thread was the one waiting for it). False when the person backed out: the converter is told to stop and its download and ffmpeg end."""
+        if cache or not callable(url):
+            return link_for()
+        if early.get('worker') is not None:
+            box, worker = early.pop('box'), early.pop('worker')      # the run started at the press: wait for that one (a later retry, after cache is cleared, makes a new one)
+        else:
+            box = {}
+            worker = preparing(box)
         while worker.is_alive():
             try:
                 kind_, value = events.get(timeout=0.25)
@@ -415,6 +437,7 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
                 log('not sendable (see the line before)')
                 error('unsupported')
                 return
+            begin_early()
             if not helper.start():
                 said = helper.ready or {}
                 log('library did not load: %s' % said.get('error'))
