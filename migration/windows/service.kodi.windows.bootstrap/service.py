@@ -714,6 +714,15 @@ def run():
         elementum_stale.clear(profile, lambda text: xbmc.log(text, xbmc.LOGINFO))
     except Exception as error:
         xbmc.log('Kodi Windows Elementum: leftover check unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:   # also before its daemon starts: downloads from peers are saved to Videos\Kodi Downloads, not kept in memory (owner decision 2026-12-19)
+        if xbmc.getCondVisibility('System.HasAddon(plugin.video.elementum)'):
+            import xbmcaddon, peer_folder
+            engine = xbmcaddon.Addon('plugin.video.elementum')
+            folder = peer_folder.apply(engine.getSetting, engine.setSetting)
+            if folder:
+                xbmc.log('Kodi Windows Elementum: downloads from peers are saved to ' + folder, xbmc.LOGINFO)
+    except Exception as error:
+        xbmc.log('Kodi Windows Elementum: download folder not set: ' + type(error).__name__, xbmc.LOGWARNING)
     exit_guard(xbmc, monitor)
     video_settings_watch(xbmc, monitor)
     try:
