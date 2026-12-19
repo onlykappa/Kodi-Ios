@@ -301,7 +301,7 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         threading.Thread(target=tab_rows.run, args=(xbmc, monitor, log), name='kodi-windows-tab-rows', daemon=True).start()   # Movies and TV rows load in the background, not with the stop refresh
         import tab_art
         import xbmcvfs as _vfs
-        threading.Thread(target=tab_art.run, args=(xbmc, _vfs, monitor, os.path.join(str(root), 'addons', SKIN, '1080i', 'Home.xml'), log),
+        threading.Thread(target=tab_art.run, args=(xbmc, _vfs, monitor, os.path.join(str(root), 'addons', SKIN, '1080i'), str(profile), log),
                          name='kodi-windows-tab-pictures', daemon=True).start()   # and their pictures go in the picture cache once Home is quiet (fresh profile: no slow first Movies / TV page)
         import pvr_guard
         threading.Thread(target=pvr_guard.run, args=(xbmc, monitor, log), name='kodi-windows-pvr-guard', daemon=True).start()   # F: no stock PVR box

@@ -14,35 +14,27 @@ HOME = ('<control type="list" id="14000"><itemlayout width="1" height="1" /><foc
         '<control type="list" id="25001"><itemlayout><control type="image"><texture>$INFO[ListItem.Art(poster)]</texture></control></itemlayout><focusedlayout /></control>')
 
 
+INCLUDES = ('<variable name="Portrait_Cache_Hero_movies"><value condition="x"></value><value condition="y">plugin://plugin.video.kodi.ios.watch/?action=cached&amp;key=hero.1102</value></variable>'
+            '<variable name="Portrait_Cache_Row_movies_1"><value>plugin://plugin.video.kodi.ios.watch/?action=continue</value></variable>'
+            '<variable name="Portrait_Cache_Row_movies_2"><value condition="a">plugin://plugin.video.kodi.ios.watch/?action=cached&amp;key=rmovies2</value></variable>'
+            '<variable name="Portrait_Cache_Row_tv_1"><value>plugin://plugin.video.kodi.ios.watch/?action=cached&amp;key=rtv1</value></variable>'
+            '<variable name="Portrait_Cache_Row_home_1"><value>plugin://plugin.video.kodi.ios.watch/?action=cached&amp;key=rhome</value></variable>')
+LISTINGS = {
+    'hero.1102': [{'art': {'fanart': 'image://https%3a%2f%2fimg%2fh' + str(i) + '.jpg/'}} for i in range(8)],
+    'rmovies2': [{'art': {'poster': 'https://img/m%d.jpg' % i}} for i in range(14)],
+    'rtv1': [{'art': {'poster': 'https://img/t1.jpg'}}, {'art': {'poster': 'special://skin/none.png'}}, {}],
+    'rhome': [{'art': {'poster': 'https://img/home.jpg'}}],
+}
+
+
 class Fake:
-    def __init__(self, marks=('movies', 'tv'), home=True, video=False, dialog=False, updating=(), items=None):
-        self.marks, self.home, self.video, self.dialog, self.updating = set(marks), home, video, dialog, set(updating)
-        self.items = items if items is not None else {
-            14000: [{'fanart': 'https://img/h%d.jpg' % i} for i in range(8)],
-            15001: [{'landscape': 'https://img/l1.jpg', 'fanart': 'https://img/f1.jpg'}, {'fanart': 'https://img/f2.jpg', 'poster': 'https://img/p2.jpg'}, {'poster': 'https://img/p3.jpg'}],
-            15002: [{'poster': 'https://img/m%d.jpg' % i} for i in range(14)],
-            25001: [{'poster': 'https://img/t1.jpg'}, {'poster': 'special://skin/none.png'}, {}],
-        }
+    def __init__(self, home=True, video=False, dialog=False):
+        self.home, self.video, self.dialog = home, video, dialog
 
     def getCondVisibility(self, name):
         if name == 'Window.IsActive(home) + !Player.HasVideo + !System.HasActiveModalDialog':
             return self.home and not self.video and not self.dialog
-        if name.startswith('Container(') and name.endswith('.IsUpdating'):
-            return int(name[10:name.index(')')]) in self.updating
         return False
-
-    def getInfoLabel(self, name):
-        for tab in ('movies', 'tv'):
-            if name == tab_art.SEEN % tab:
-                return '1' if tab in self.marks else ''
-        if name.endswith('.NumItems'):
-            return str(len(self.items.get(int(name[10:name.index(')')]), [])))
-        if '.ListItemAbsolute(' in name:
-            ident = int(name[10:name.index(')')])
-            index = int(name.split('ListItemAbsolute(')[1].split(')')[0])
-            kind = name.split('.Art(')[1].rstrip(')')
-            return self.items.get(ident, [])[index].get(kind, '')
-        return ''
 
 
 class Monitor:
@@ -72,8 +64,27 @@ class Opened:
 
 
 class TabArt(unittest.TestCase):
+    def setUp(self):
+        import tempfile
+        import json
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name)
+        self.skin = self.root / 'skin'
+        self.skin.mkdir()
+        (self.skin / 'Home.xml').write_text(HOME, encoding='utf-8')
+        (self.skin / 'Includes_Portrait.xml').write_text(INCLUDES, encoding='utf-8')
+        self.profile = self.root / 'profile'
+        self.listings = self.profile / tab_art.LISTINGS
+        self.listings.mkdir(parents=True)
+        for key, items in LISTINGS.items():
+            (self.listings / (key + '.json')).write_text(json.dumps({'format': 1, 'key': key, 'items': items}), encoding='utf-8')
+
     def test_rows_are_read_from_the_skin_wide_or_poster(self):
         self.assertEqual(tab_art.row_kinds(HOME), {15001: 'wide', 15002: 'poster', 25001: 'poster'})
+
+    def test_each_movies_and_tv_list_is_matched_to_its_saved_listing(self):
+        self.assertEqual(tab_art.row_keys(INCLUDES), {14000: 'hero.1102', 15002: 'rmovies2', 25001: 'rtv1'})   # Continue (not saved) and Home rows are left out
 
     def test_the_picture_each_row_draws(self):
         self.assertEqual(tab_art.pick({'landscape': 'L', 'fanart': 'F', 'poster': 'P'}, 'wide'), 'L')
@@ -84,24 +95,21 @@ class TabArt(unittest.TestCase):
 
     def test_the_image_address_is_kodis_cached_form(self):
         self.assertEqual(tab_art.cache_path('https://image.tmdb.org/t/p/w500/a b.jpg'), 'image://https%3A%2F%2Fimage.tmdb.org%2Ft%2Fp%2Fw500%2Fa%20b.jpg/')
+        self.assertEqual(tab_art.cache_path('image://https%3a%2f%2fimg%2fx.jpg/'), 'image://https%3a%2f%2fimg%2fx.jpg/')   # the listings already hold this form
 
     def test_wanted_follows_the_page_order_with_limits_and_only_web_addresses(self):
-        urls = [u for _, u in tab_art.wanted(Fake(), tab_art.row_kinds(HOME))]
-        self.assertEqual(urls[:5], ['https://img/h%d.jpg' % i for i in range(5)])      # the hero: its first five
-        self.assertEqual(urls[5:8], ['https://img/l1.jpg', 'https://img/f2.jpg', 'https://img/p3.jpg'])
-        self.assertEqual(urls[8:18], ['https://img/m%d.jpg' % i for i in range(10)])    # a row: its first ten
-        self.assertEqual(urls[18:], ['https://img/t1.jpg'])                             # no special:// and no empty art
+        urls = [u for _, u in tab_art.wanted(tab_art.row_kinds(HOME), tab_art.row_keys(INCLUDES), str(self.listings))]
+        self.assertEqual(urls[:5], ['image://https%3a%2f%2fimg%2fh' + str(i) + '.jpg/' for i in range(5)])   # the hero: its first five
+        self.assertEqual(urls[5:15], ['https://img/m%d.jpg' % i for i in range(10)])                         # a row: its first ten
+        self.assertEqual(urls[15:], ['https://img/t1.jpg'])                                                  # no special:// and no empty art
 
-    def test_a_tab_whose_rows_are_not_loaded_or_still_updating_waits(self):
-        self.assertEqual([t for t, _ in tab_art.wanted(Fake(marks=('tv',)), tab_art.row_kinds(HOME))], ['tv'])
-        self.assertEqual([t for t, _ in tab_art.wanted(Fake(updating=(15002,)), tab_art.row_kinds(HOME))], ['tv'])
+    def test_a_missing_or_broken_listing_is_skipped(self):
+        (self.listings / 'rmovies2.json').write_text('not json', encoding='utf-8')
+        (self.listings / 'rtv1.json').unlink()
+        urls = [u for _, u in tab_art.wanted(tab_art.row_kinds(HOME), tab_art.row_keys(INCLUDES), str(self.listings))]
+        self.assertEqual(len(urls), 5)
 
-    def run_with(self, fake, steps=60, during=None, clock=None):
-        import tempfile
-        folder = tempfile.TemporaryDirectory()
-        self.addCleanup(folder.cleanup)
-        path = Path(folder.name) / 'Home.xml'
-        path.write_text(HOME, encoding='utf-8')
+    def run_with(self, fake, steps=60, during=None):
         opened, logs, monitor = Opened(), [], Monitor(fake, steps, during)
         vfs = type('V', (), {'File': opened})
         tick = [0.0]
@@ -109,14 +117,14 @@ class TabArt(unittest.TestCase):
         def now():
             tick[0] += 1.0
             return tick[0]
-        tab_art.run(fake, vfs, monitor, str(path), logs.append, clock=clock or now)
+        tab_art.run(fake, vfs, monitor, str(self.skin), str(self.profile), logs.append, clock=now)
         return opened.paths, logs
 
     def test_warms_every_picture_once_after_home_is_quiet_and_says_so(self):
         paths, logs = self.run_with(Fake())
-        self.assertEqual(len(paths), 19)
-        self.assertEqual(len(set(paths)), 19)
-        self.assertTrue(all(p.startswith('image://https%3A%2F%2Fimg%2F') for p in paths))
+        self.assertEqual(len(paths), 16)
+        self.assertEqual(len(set(paths)), 16)
+        self.assertTrue(all(p.startswith('image://http') for p in paths))
         self.assertEqual(sorted(l.split(',')[0] for l in logs), ['Kodi Windows tab pictures: movies', 'Kodi Windows tab pictures: tv'])
 
     def test_nothing_while_a_video_plays_or_a_dialog_is_open_or_home_is_not_on_top(self):
@@ -126,31 +134,44 @@ class TabArt(unittest.TestCase):
 
     def test_it_stops_at_once_when_a_video_starts(self):
         fake = Fake()
-
-        def start_video(monitor):
-            if len(seen) >= 3:fake.video = True
         seen = []
         original = Opened.__call__
 
         def record(self_, path):
             seen.append(path)
+            if len(seen) >= 3:fake.video = True
             return original(self_, path)
         Opened.__call__ = record
         self.addCleanup(setattr, Opened, '__call__', original)
-        paths, _ = self.run_with(fake, during=start_video)
+        paths, _ = self.run_with(fake)
         self.assertEqual(len(paths), 3)
 
     def test_a_session_stops_at_the_cap(self):
-        many = {15002: [{'poster': 'https://img/x%d.jpg' % i} for i in range(400)]}
-        old = tab_art.PER_ROW
+        import json
+        (self.listings / 'rmovies2.json').write_text(json.dumps({'items': [{'art': {'poster': 'https://img/x%d.jpg' % i}} for i in range(400)]}), encoding='utf-8')
+        self.addCleanup(setattr, tab_art, 'PER_ROW', tab_art.PER_ROW)
         tab_art.PER_ROW = 400
-        self.addCleanup(setattr, tab_art, 'PER_ROW', old)
         wanted = tab_art.wanted
-        tab_art.wanted = lambda xbmc, kinds: wanted(xbmc, kinds, per_row=400)
+        tab_art.wanted = lambda kinds, keys, folder: wanted(kinds, keys, folder, per_row=400)
         self.addCleanup(setattr, tab_art, 'wanted', wanted)
-        paths, logs = self.run_with(Fake(items=many), steps=1000)
+        paths, logs = self.run_with(Fake(), steps=1000)
         self.assertEqual(len(paths), tab_art.CAP)
         self.assertIn('Kodi Windows tab pictures: stopped at %d pictures' % tab_art.CAP, logs)
+
+    def test_missing_skin_files_warm_nothing_and_say_so(self):
+        (self.skin / 'Includes_Portrait.xml').unlink()
+        paths, logs = self.run_with(Fake())
+        self.assertEqual(paths, [])
+        self.assertIn('not readable', logs[0])
+
+    @unittest.skipUnless((Path(__file__).resolve().parents[2] / 'Kodi Measure Build/addons/skin.arctic.fuse.3/1080i/Includes_Portrait.xml').is_file(), 'a built skin')
+    def test_the_built_skin_names_a_saved_listing_for_most_rows(self):
+        built = Path(__file__).resolve().parents[2] / 'Kodi Measure Build/addons/skin.arctic.fuse.3/1080i'
+        keys = tab_art.row_keys((built / 'Includes_Portrait.xml').read_text(encoding='utf-8'))
+        kinds = tab_art.row_kinds((built / 'Home.xml').read_text(encoding='utf-8'))
+        self.assertIn(14000, keys)
+        self.assertIn(24000, keys)
+        self.assertGreaterEqual(len([k for k in keys if k in kinds]), 16)
 
     def test_the_service_starts_it_after_the_tab_rows(self):
         text = (root / 'service.kodi.windows.bootstrap/service.py').read_text(encoding='utf-8')
