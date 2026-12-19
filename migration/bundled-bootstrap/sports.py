@@ -328,7 +328,16 @@ def run(args=()):
                         props['fin.count'] = ''
                     if props.get('state') == 'ok':
                         self.games = provider.upcoming_games()
-                        props.update(next_props(self.games, time.time(), sm.device_offset(time.time()), getattr(self, 'logos', {})))
+                        logos = getattr(self, 'logos', None)
+                        if not logos:      # the first draw: the crests already saved on the device, so they never show as letters first
+                            try:
+                                import sports_logos
+                                import sports_rows
+                                logos = sports_logos.saved_crests(xbmcvfs.translatePath('special://profile/'),
+                                                                  sports_rows.crest_urls(up_next(self.games, time.time(), sm.device_offset(time.time()))))
+                            except Exception:   # noqa: BLE001
+                                logos = {}
+                        props.update(next_props(self.games, time.time(), sm.device_offset(time.time()), logos))
                     if props.get('state') == 'ok' and props.get('edit.summary'):   # "Showing NFL and NBA · Updated just now"
                         props['sub'] = '%s · %s' % (props['edit.summary'], props.get('sub', ''))
                 except Exception as error:   # the page must never stay on "Updating"

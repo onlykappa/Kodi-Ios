@@ -190,6 +190,21 @@ def cached_crest(profile, url):
     return target if os.path.isfile(target) and os.path.getsize(target) > 100 else ''
 
 
+def saved_crests(profile, urls):
+    """{url: file} for the crests already saved on this device (no download): the rows' first draw uses them, so a saved crest never shows as the team's letters
+    first (PC 2026-12-18: the letters showed, then the crests a moment later, although every file was saved)."""
+    out = {}
+    for url in dict.fromkeys(urls or []):
+        if url:
+            try:
+                found = cached_crest(profile, url)
+            except Exception:   # noqa: BLE001
+                found = ''
+            if found:
+                out[url] = found
+    return out
+
+
 def crests(profile, urls, get=download):
     """{url: file} for the crests that could be had (several at once, so a table does not wait on them one by one)."""
     from concurrent.futures import ThreadPoolExecutor

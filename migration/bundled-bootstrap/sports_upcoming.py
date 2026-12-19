@@ -210,9 +210,15 @@ def run(args=(), provider=None, clock=time.time, on_game=None):
                 try:
                     if reload: provider.refresh()
                     data = (provider.upcoming_games(), provider.overview()['updated'])
+                    try:      # the crests already saved on the device go into the first draw: no team letters first
+                        import sports_logos,xbmcvfs
+                        saved = sports_logos.saved_crests(xbmcvfs.translatePath('special://profile/'),sports_rows.crest_urls([g for g in data[0] if g['state'] == 'upcoming'][:60]))
+                    except Exception:
+                        saved = {}
                     with self.lock:
                         if self.stop.is_set(): return
                         self.data = _CACHE = data
+                        self.logos = {**saved,**getattr(self,'logos',{})}
                         self.draw(error=False)
                     # Real league logos: fetched once, kept on the phone; the rows draw first and gain them a moment later.
                     try:
