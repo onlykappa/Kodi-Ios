@@ -66,7 +66,14 @@ def ask(found, dialog, log=lambda text: None, stream=False, clock=None):
     answer = None
     if stream and os.name == 'nt':      # Windows: the app's own card (peer_window.py, board p2p-dialogs.png); the words are the same ones
         import peer_window
-        answer = peer_window.ask(STREAM_HEADING, STREAM_HEAD + STREAM_TAIL[found['state']], STATUS[found['state']][0], yes)
+        try:      # the real VPN check (board vpn-home-network.png): cards D, E, F; None when no card could be shown
+            import vpn_flow
+            answer = vpn_flow.question(vpn_flow.profile(), peer_window.info)
+        except Exception as error:
+            __import__('quiet').note('vpn check card', error)
+            answer = None
+        if answer is None:
+            answer = peer_window.ask(STREAM_HEADING, STREAM_HEAD + STREAM_TAIL[found['state']], STATUS[found['state']][0], yes)
     if answer is None:
         answer = bool(dialog.yesno(STREAM_HEADING if stream else HEADING, text, nolabel='Cancel', yeslabel=yes))
     if answer:

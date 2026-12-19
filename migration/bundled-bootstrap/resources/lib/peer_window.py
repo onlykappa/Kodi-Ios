@@ -12,7 +12,9 @@ import threading
 FILE = 'IOSWinPeers.xml'
 STOP, ANOTHER, CLOSE, CANCEL, YES = 9951, 9952, 9953, 9961, 9962
 STOP_PROPERTY = 'KodiIOS.PeerStop'      # set by the Stop button in the skin (a window shown without a modal loop gets no script callbacks while the script sleeps)
-FOCUS = {'ask': CANCEL, 'wait': STOP, 'failed': ANOTHER}
+BUTTONS = (9971, 9972, 9973)
+LINK = 9974
+FOCUS = {'ask': CANCEL, 'wait': STOP, 'failed': ANOTHER, 'info': 9971, 'addr': 9971}
 
 
 def available():
@@ -37,7 +39,7 @@ def _window(mode, props, on_stop=None):
             if control == STOP:
                 if on_stop:
                     on_stop()
-            elif control in (CANCEL, YES, ANOTHER, CLOSE):
+            elif control in (CANCEL, YES, ANOTHER, CLOSE) or control in BUTTONS or control == LINK:
                 self.close()
 
         def onAction(self, action):
@@ -67,6 +69,23 @@ def ask(heading, body, status, yes):
         return answer == YES
     except Exception as error:
         __import__('quiet').note('peer window ask', error)
+        return None
+
+
+def info(mode, props):
+    """A generic card (mode 'info' or 'addr', board vpn-home-network.png). -> 1, 2 or 3 for the pill pressed, 4 for the small link, 0 for Back, None if it could not be shown."""
+    if not available():
+        return None
+    try:
+        win = _window(mode, props)
+        win.doModal()
+        answer = win.answer
+        del win
+        if answer in BUTTONS:
+            return BUTTONS.index(answer) + 1
+        return 4 if answer == LINK else 0
+    except Exception as error:
+        __import__('quiet').note('peer window info', error)
         return None
 
 

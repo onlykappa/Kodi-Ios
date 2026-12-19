@@ -31,8 +31,8 @@ class Check(unittest.TestCase):
     def test_no_adapter_is_off(self):
         self.assertEqual(v.assess(HOME, HOME, [WIFI], '')['state'], v.OFF)
 
-    def test_engine_not_bound_is_its_own_answer(self):
-        out = v.assess(HOME, VPN_IP, [WG], '')
+    def test_engine_bound_to_another_adapter_is_its_own_answer(self):
+        out = v.assess(HOME, VPN_IP, [WG, dict(WIFI, default=False)], 'Wi-Fi')
         self.assertEqual((out['state'], out['checks'][-1]), (v.UNBOUND, ('Peer engine not on a VPN adapter', False)))
 
     def test_nothing_saved_and_no_answer(self):

@@ -54,7 +54,7 @@ def public_address(get=None, timeout=8):
 def engine_binding(read):
     """The adapter name or address the peer engine is bound to ('' when it follows the system). `read(id)` reads one Elementum setting."""
     if str(read('listen_autodetect_ip') or 'true').lower() == 'true':
-        return ''
+        return ''     # follows the system's own route
     return ' '.join(str(read(k) or '') for k in ('listen_interfaces', 'outgoing_interfaces')).strip()
 
 
@@ -84,7 +84,7 @@ def assess(home, address, table, binding):
     if not (in_use and different):
         out['state'] = OFF
         return out
-    tied = bound_to(binding, vpn)
+    tied = (not binding.strip()) or bound_to(binding, vpn)      # the engine follows the system's route (the VPN, checked above) or is bound to the VPN adapter itself; bound to another adapter fails
     out['checks'].append(('Peer traffic stays on the VPN' if tied else 'Peer engine not on a VPN adapter', tied))
     out['state'] = ON if tied else UNBOUND
     return out

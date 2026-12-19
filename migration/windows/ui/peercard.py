@@ -20,6 +20,8 @@ INNER = CARD_W - 2 * PAD
 INK = 'FF000000'
 AMBER, RED, BLUE = 'FFFF9F0A', 'FFFF453A', 'FF0A84FF'
 STOP, ANOTHER, CLOSE, CANCEL, YES = 9951, 9952, 9953, 9961, 9962
+BUTTONS = (9971, 9972, 9973)       # the generic cards (info / addr): up to three pills, the first is the default
+TONES = (('green', '3330D158', 'FF30D158', '2630D158'), ('amber', '33FF9F0A', 'FFFF9F0A', '26FF9F0A'), ('red', '33FF453A', 'FFFF453A', '26FF453A'), ('blue', '330A84FF', 'FF0A84FF', '260A84FF'))
 STOP_PROPERTY = 'KodiIOS.PeerStop'
 
 
@@ -132,14 +134,88 @@ def _failed():
     return _card(660, mode('failed'), body)
 
 
-FOCUS = ''.join('<onload condition="String.IsEqual(Window.Property(pe.mode),%s)">SetFocus(%d)</onload>' % (m, i) for m, i in (('wait', STOP), ('failed', ANOTHER), ('ask', CANCEL)))
+FOCUS = ''.join('<onload condition="String.IsEqual(Window.Property(pe.mode),%s)">SetFocus(%d)</onload>' % (m, i) for m, i in (('wait', STOP), ('failed', ANOTHER), ('ask', CANCEL), ('info', BUTTONS[0]), ('addr', BUTTONS[0])))
+
+
+def _generic_buttons(y):
+    out, w, gap = '', 0, 16
+    for n, ident in enumerate(BUTTONS, 1):
+        have = '!String.IsEmpty(Window.Property(pe.b%d))' % n
+        x = PAD + (n - 1) * 232
+        first = n == 1
+        out += _pill(ident, x, y, 216, p.WHITE if first else 'FF3A3A3C', own('pe.b%d' % n), INK if first else p.WHITE,
+                     '<onleft>%d</onleft><onright>%d</onright><onup>%d</onup><ondown>%d</ondown><visible>%s</visible>' % (BUTTONS[max(0, n - 2)], BUTTONS[min(2, n)], ident, ident, have))
+    return out
+
+
+def _icon_block(y):
+    x = (CARD_W - 84) // 2
+    out = ''
+    for name, soft, hard, _ in TONES:
+        out += p.surface(x, y, 84, 84, 'pill_72.png', soft, 30, '<visible>String.IsEqual(Window.Property(pe.tone),%s)</visible>' % name)
+        out += p.icon(x + 21, y + 21, 42, own_icon(), hard, '<visible>String.IsEqual(Window.Property(pe.tone),%s)</visible>' % name)
+    return out
+
+
+def own_icon():
+    return '$INFO[Window.Property(pe.icon)]'
+
+
+def _checks(y):
+    out = ''
+    for n in (1, 2, 3):
+        here = '!String.IsEmpty(Window.Property(pe.c%d))' % n
+        for kind, mark, color in (('ok', '\u2713', 'FF30D158'), ('bad', '\u2715', 'FFFF453A'), ('unk', '?', AMBER)):
+            vis = '<visible>%s + String.IsEqual(Window.Property(pe.c%d.k),%s)</visible>' % (here, n, kind)
+            out += p.label(PAD + 8, y + (n - 1) * 36, 40, 34, '[B]%s[/B]' % mark, 'wd_caption', color, 'left', vis)
+        out += p.label(PAD + 48, y + (n - 1) * 36, INNER - 48, 34, own('pe.c%d' % n), 'wd_caption', p.GREY, 'left', '<visible>%s</visible><scroll>false</scroll>' % here)
+    return out
+
+
+def _note(y, h=84):
+    out = ''
+    for name, soft, hard, fill in TONES:
+        out += p.surface(PAD, y, INNER, h, 'round_s.png', fill, 26, '<visible>String.IsEqual(Window.Property(pe.note.tone),%s)</visible>' % name)
+        out += p.label(PAD + 24, y, INNER - 48, h, own('pe.note'), 'wd_caption', hard, 'center',
+                       '<aligny>center</aligny><wrapmultiline>true</wrapmultiline><visible>String.IsEqual(Window.Property(pe.note.tone),%s)</visible>' % name)
+    return out
+
+
+def _info():
+    body = _icon_block(48)
+    body += _text(160, 56, '[B]%s[/B]' % own('pe.heading'), 'wd_page', p.WHITE)
+    body += _text(228, 100, own('pe.body'), 'wd_body', p.GREY, '<height>100</height>')
+    body += '<control type="group"><visible>!String.IsEmpty(Window.Property(pe.note))</visible>%s</control>' % _note(340)
+    body += _checks(448)
+    body += ('<control type="button" id="9974"><left>%d</left><top>568</top><width>%d</width><height>48</height><label>%s</label><font>wd_caption</font><textcolor>FF4FA8FF</textcolor><focusedcolor>FFFFFFFF</focusedcolor>'
+             '<align>left</align><aligny>center</aligny><texturefocus /><texturenofocus /><onright>9971</onright><ondown>9971</ondown><onup>9971</onup>'
+             '<visible>!String.IsEmpty(Window.Property(pe.link))</visible></control>') % (PAD, INNER, own('pe.link'))
+    body += _generic_buttons(632)
+    return _card(752, mode('info'), body)
+
+
+def _addr():
+    body = _icon_block(48)
+    body += _text(160, 56, '[B]Your addresses[/B]', 'wd_page', p.WHITE)
+    body += _text(224, 40, own('pe.body'), 'wd_body', p.GREY)
+    cw = (INNER - 16) // 2
+    for n in (1, 2):
+        x = PAD + (n - 1) * (cw + 16)
+        body += p.surface(x, 290, cw, 128, 'round_s.png', p.SURFACE2, 26)
+        body += p.label(x + 20, 298, cw - 40, 30, own('pe.a%d.label' % n), 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+        body += p.label(x + 20, 330, cw - 40, 44, '[B]%s[/B]' % own('pe.a%d.value' % n), 'wd_body', p.WHITE, 'left', '<scroll>false</scroll>')
+        body += p.label(x + 20, 376, cw - 40, 34, own('pe.a%d.sub' % n), 'wd_caption', p.GREY, 'left', '<scroll>false</scroll>')
+    body += _note(436)
+    body += _checks(540)
+    body += _generic_buttons(600)
+    return _card(720, mode('addr'), body)
 
 
 def xml():
     dim = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', '99000000')
     return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop cards for streaming from peers -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>%s'
             '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><animation effect="fade" start="100" end="0" time="120">WindowClose</animation>'
-            '<controls>%s%s%s%s</controls></window>\n') % (p.MARKER, CANCEL, FOCUS, dim, _ask(), _wait(), _failed())
+            '<controls>%s%s%s%s%s%s</controls></window>\n') % (p.MARKER, CANCEL, FOCUS, dim, _ask(), _wait(), _failed(), _info(), _addr())
 
 
 def install(skin):

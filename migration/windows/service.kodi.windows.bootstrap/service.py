@@ -692,6 +692,22 @@ def start_live(xbmc, monitor, root, profile, log):
         log('Kodi Windows live: saved answer not made (%s)' % type(error).__name__)
 
 
+
+def _home_network_card(xbmc, monitor):
+    """Waits until Home is showing with no dialog for 20 s in a row (set-up and the first loading are over), then offers the learn-your-home-network card if it is due."""
+    quiet = 0
+    while quiet < 20:
+        if monitor.waitForAbort(1):
+            return
+        quiet = quiet + 1 if xbmc.getCondVisibility('Window.IsActive(home) + !System.HasModalDialog + !Player.HasMedia') else 0
+    try:
+        import peer_window
+        import vpn_flow
+        vpn_flow.first_start(vpn_flow.profile(), peer_window.info)
+    except Exception as error:
+        xbmc.log('Kodi Windows VPN card: ' + type(error).__name__, xbmc.LOGWARNING)
+
+
 def run():
     import xbmc, xbmcgui, xbmcvfs
     import time as _time
@@ -723,6 +739,11 @@ def run():
                 xbmc.log('Kodi Windows Elementum: downloads from peers are saved to ' + folder, xbmc.LOGINFO)
     except Exception as error:
         xbmc.log('Kodi Windows Elementum: download folder not set: ' + type(error).__name__, xbmc.LOGWARNING)
+    try:   # the home-network card (board vpn-home-network.png, owner 2026-12-19): once Home has been quiet for a while, only while no home network is saved (vpn_flow.due)
+        import threading
+        threading.Thread(target=_home_network_card, args=(xbmc, monitor), daemon=True).start()
+    except Exception as error:
+        xbmc.log('Kodi Windows VPN card: not started: ' + type(error).__name__, xbmc.LOGWARNING)
     exit_guard(xbmc, monitor)
     video_settings_watch(xbmc, monitor)
     try:
