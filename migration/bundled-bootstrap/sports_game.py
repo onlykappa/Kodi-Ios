@@ -952,6 +952,18 @@ def main(args):
         found = None
     if found is not None:
         run(found, provider=provider)
+        return
+    # PC 2026-12-19: a reminder for a game the schedule no longer lists (it ended, or was moved) opened nothing and said nothing
+    try:
+        import xbmc
+        xbmc.log('sports: game page: a reminder asked for a game the schedule no longer lists', xbmc.LOGINFO)
+    except Exception:   # noqa: BLE001
+        pass
+    try:
+        import xbmcgui
+        xbmcgui.Dialog().notification('Sports', 'That game is no longer on the schedule', '', 4000)
+    except Exception:   # noqa: BLE001
+        pass
 
 
 if __name__ == '__main__':

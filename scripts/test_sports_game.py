@@ -267,6 +267,26 @@ class Structure(unittest.TestCase):
         self.assertIn("'sports_game'",(BOOT/'default.py').read_text())
 
 
+class ReminderOpen(unittest.TestCase):
+    def test_a_reminder_for_a_game_no_longer_listed_says_so(self):
+        """PC 2026-12-19: the reminder's RunScript form opened the page in 217 ms; a game that left the schedule opened nothing and said nothing."""
+        said = []
+        dialog = type('D', (), {'notification': lambda self, *a: said.append(a[1])})
+        xbmcgui = type(sys)('xbmcgui')
+        xbmcgui.Dialog = dialog
+        provider = type('P', (), {'game': lambda self, gid: None})()
+        with patch.dict(sys.modules, {'xbmcgui': xbmcgui}), patch.object(game_page.sports_provider, 'get', lambda: provider), \
+                patch.object(game_page, 'run', lambda *a, **k: self.fail('no page for a game that is not there')):
+            game_page.main(['espn%3ANFL%3A1'])
+        self.assertEqual(said, ['That game is no longer on the schedule'])
+        opened = []
+        provider.game = lambda gid: {'id': gid}
+        type(provider).game = lambda self, gid: {'id': gid}
+        with patch.object(game_page.sports_provider, 'get', lambda: provider), patch.object(game_page, 'run', lambda g, **k: opened.append(g['id'])):
+            game_page.main(['espn%3ANFL%3A1'])
+        self.assertEqual(opened, ['espn:NFL:1'])      # the id is unquoted (the notification quotes it so RunScript's commas do not split it)
+
+
 class Controller(unittest.TestCase):
     def test_refused_workers_do_not_abort_page_or_leave_refresh_stuck(self):
         provider = sm.Sample(now=NOW)
