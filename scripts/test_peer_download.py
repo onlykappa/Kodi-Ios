@@ -260,3 +260,46 @@ class RealEngine(unittest.TestCase):
         row = pd.normal(live)
         self.assertEqual((row['progress'], round(row['rate'])), (0.2, round(1690.6 * 1024)))
         self.assertEqual((row['seeders'], row['peers']), (6, 2))
+
+
+class OneEpisodeNotASeason(unittest.TestCase):
+    """PC 2026-12-19: an episode's pick was listed at 1.1 GB and was a 23 GB season pack in the engine; 'Add all files' would fetch all of it."""
+
+    def test_pack_names(self):
+        for name in ('The.Office.S02.720p.WEB', 'Show Season 2 Complete 1080p', 'Show S01-S05 pack', 'Show S02E01-E06 720p', 'Show.S02E01E02.1080p', 'Show Complete Series'):
+            self.assertTrue(pd.looks_like_pack(name), name)
+        for name in ('The.Office.S02E01.720p.WEB', 'Squid.Game.2x03.1080p', 'Naruto S01E01 1080p', 'Movie (2024) 1080p'):
+            self.assertFalse(pd.looks_like_pack(name), name)
+
+    def test_packs_are_left_out_and_the_limit_follows_single_episodes(self):
+        rows = [{'name': 'Show S02E01 720p', 'size': 1.0e9}, {'name': 'Show S02E01 1080p', 'size': 1.4e9}, {'name': 'Show.S02.720p', 'size': 9e9},
+                {'name': 'Show S02E01 x265', 'size': 25e9}]
+        said = []
+        kept, limit = pd.for_one_episode(rows, log=said.append)
+        self.assertEqual([r['name'] for r in kept], ['Show S02E01 720p', 'Show S02E01 1080p'])
+        self.assertEqual(limit, max(pd.PACK_FLOOR, 3 * 1.4e9))
+        self.assertIn('2 of 4 versions left out', said[0])
+
+    def test_a_torrent_the_engine_shows_is_a_pack_is_dropped_before_it_counts_as_started(self):
+        clock = Clock()
+        state = pd.State(Path(tempfile.mkdtemp()) / pd.STATE_NAME, clock=clock)
+
+        class Big(FakeEngine):
+            def torrents(self):
+                return [dict(r, size=23e9) for r in FakeEngine.torrents(self)]
+        engine = Big(clock, appears={H1: 2, H2: 2}, data={H1: 3, H2: 3})
+        notes = []
+        kind, got = pd.run([item(H1), item(H2)], engine, state, lambda it: 'magnet:?xt=urn:btih:' + it['torrent_hash'], clock=clock, sleep=clock.sleep,
+                           note=notes.append, title='x', most=5e9)
+        self.assertEqual(kind, pd.NONE)
+        self.assertEqual(engine.dropped, [H1, H2])          # each dropped with its files
+        self.assertTrue(any('a season pack (21.4 GB)' in n for n in notes), notes)
+
+    def test_only_packs_found_says_so_and_starts_nothing(self):
+        started = []
+        engine = type('E', (), {'start': lambda self, m: started.append(m), 'torrents': lambda self: [], 'drop': lambda self, t: None, 'fields': None, 'errors': []})()
+        kind, text = pd._download([{'torrent_hash': 'a' * 40, 'name': 'Show.S02.720p', 'size': 9e9}], {'media_type': 'episode'}, {'type': 'episode'},
+                                  {'engine': engine, 'gate': lambda: None, 'state': pd.State(Path(tempfile.mkdtemp()) / pd.STATE_NAME)}, lambda: False, None)
+        self.assertEqual(kind, pd.NONE)
+        self.assertIn('whole-season', text)
+        self.assertEqual(started, [])

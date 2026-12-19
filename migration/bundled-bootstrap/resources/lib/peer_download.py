@@ -52,6 +52,38 @@ def usable(ranked):
         return out
 
 
+PACK_FACTOR = 3            # an episode's torrent more than 3x the usual single-episode size is a pack
+PACK_FLOOR = 3 * 1024 ** 3  # never call anything under 3 GB a pack by size alone (a 4K episode can be 2-3 GB)
+
+
+def looks_like_pack(name, season=None, episode=None):
+    """True when a release name is a season or series pack rather than one episode. PC 2026-12-19: a search row for The Office S02E01 listed 1.1 GB and was a 23 GB
+    pack in the engine; 'Add all files' would have fetched all of it."""
+    import re
+    text = ' %s ' % re.sub(r'[._\-\[\]()]+', ' ', str(name or '')).lower()
+    if re.search(r' s\d{1,2} ?e\d{1,3} ?(?:-|to|e) ?e?\d{1,3} ', text):        # S02E01-E06, S02E01E02
+        return True
+    if re.search(r' s\d{1,2} ?e\d{1,3} ', text) or re.search(r' \d{1,2}x\d{2,3} ', text):
+        return False                                                        # one episode named as such
+    return bool(re.search(r' (complete|season|seasons|pack|collection|series) ', text) or re.search(r' s\d{1,2}(?: ?- ?s?\d{1,2})? ', text))
+
+
+def pack_limit(rows):
+    """Bytes above which an episode's torrent counts as a pack: PACK_FACTOR x the median size of the single-episode rows, at least PACK_FLOOR."""
+    sizes = sorted(float(r.get('size') or 0) for r in rows if float(r.get('size') or 0) > 0 and not looks_like_pack(r.get('name')))
+    middle = sizes[len(sizes) // 2] if sizes else 0
+    return max(PACK_FLOOR, PACK_FACTOR * middle)
+
+
+def for_one_episode(rows, log=None):
+    """The rows an episode download may try: no pack by name, none listed bigger than pack_limit. Says how many were left out."""
+    limit = pack_limit(rows)
+    kept = [r for r in rows if not looks_like_pack(r.get('name')) and float(r.get('size') or 0) <= limit]
+    if log and len(kept) != len(rows):
+        log('peer download: %d of %d versions left out: season packs (by name, or bigger than %.1f GB)' % (len(rows) - len(kept), len(rows), limit / 1024 ** 3))
+    return kept, limit
+
+
 # ---- the engine ----------------------------------------------------------------------------------------------------------------------------------------------------
 
 def _num(row, *names):
@@ -195,8 +227,9 @@ def line_of(data):
 
 # ---- the loop ------------------------------------------------------------------------------------------------------------------------------------------------------
 
-def watch(engine, found, began, clock, sleep, cancel, patience, state=None, log=None):
-    """Wait on one swarm. -> STARTED (data arrives), NONE (nothing in time), CANCELED or ENGINE_DOWN, and a one-word reason."""
+def watch(engine, found, began, clock, sleep, cancel, patience, state=None, log=None, most=0):
+    """Wait on one swarm. -> STARTED (data arrives), NONE (nothing in time), CANCELED or ENGINE_DOWN, and a one-word reason. With `most` (bytes, an episode), a torrent the
+    engine says is bigger is a pack whatever its name or listed size said: NONE at once, before it is called started (the caller drops it with its files)."""
     meta_at = None
     last_answer = clock()
     while True:
@@ -215,6 +248,8 @@ def watch(engine, found, began, clock, sleep, cancel, patience, state=None, log=
         if row is not None:
             if meta_at is None:
                 meta_at = now
+            if most and row['size'] > most:
+                return NONE, 'a season pack (%.1f GB) for one episode' % (row['size'] / 1024 ** 3)
             if row['progress'] > 0 or row['rate'] > 0:
                 return STARTED, 'data arriving'
         if state is not None:
@@ -229,7 +264,7 @@ def watch(engine, found, began, clock, sleep, cancel, patience, state=None, log=
         sleep(POLL)
 
 
-def run(candidates, engine, state, magnet_of, cancel=lambda: False, clock=time.monotonic, sleep=time.sleep, log=None, title='', note=None):
+def run(candidates, engine, state, magnet_of, cancel=lambda: False, clock=time.monotonic, sleep=time.sleep, log=None, title='', note=None, most=0):
     """Try the swarms in order. -> (kind, item): STARTED with the row whose data arrives, else NONE / CANCELED / ENGINE_DOWN / UNSUPPORTED.
     `magnet_of(item)` -> the magnet text (trackers included). `state` is a State; `note(text)` is the one-line log."""
     rows = list(candidates or ())[:MAX_TRIES]
@@ -256,7 +291,7 @@ def run(candidates, engine, state, magnet_of, cancel=lambda: False, clock=time.m
         patience = {'meta': DEAD_WAIT if item.get('dead') else METADATA_WAIT}
         began = clock()
         engine.start(magnet_of(item))
-        kind, reason = watch(engine, found, began, clock, sleep, lambda: cancel() or cancel_requested(state.path), patience, state, log)
+        kind, reason = watch(engine, found, began, clock, sleep, lambda: cancel() or cancel_requested(state.path), patience, state, log, most)
         if note:
             note('peer download: try %d of %d (%s) %s: %s' % (number, len(rows), item.get('quality') or '?', kind, reason))
         if kind == STARTED:
@@ -385,8 +420,14 @@ def _download(order, request, values, deps, cancel, log):
             return ENGINE_DOWN, _failed_words(ENGINE_DOWN, '')
     title = _label(request, values)
     state = deps.get('state') or State(state_path())
+    limit = 0
+    if request.get('media_type') == 'episode':      # one episode never fetches a season: packs are left out, and one the engine shows is too big is dropped
+        order, limit = for_one_episode(order, log=lambda text: own_pipeline.line(log, text))
+        if not order:
+            own_pipeline.line(log, 'peer download result=none why=only_packs')
+            return NONE, 'Only whole-season versions were found, not this episode on its own.'
     kind, item = run(order, engine, state, lambda it: direct_stream.magnet_with_trackers(_hash(it), it), cancel=cancel,
-                     clock=deps.get('clock') or time.monotonic, sleep=deps.get('sleep') or time.sleep, note=lambda text: own_pipeline.line(log, text), title=title)
+                     clock=deps.get('clock') or time.monotonic, sleep=deps.get('sleep') or time.sleep, note=lambda text: own_pipeline.line(log, text), title=title, most=limit)
     own_pipeline.line(log, 'peer download result=%s' % kind)
     if kind == STARTED:
         return STARTED, 'Downloading from peers'
