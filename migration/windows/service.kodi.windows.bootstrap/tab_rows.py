@@ -26,8 +26,15 @@ def step(xbmc, state, now):
                 out.append('ClearProperty(Portrait.Seen.%s,home)' % tab)
         state['last_set'] = 0.0
         return out
-    filled = (xbmc.getCondVisibility('Window.IsActive(home)') and not xbmc.getCondVisibility('Container(5004).IsUpdating')
-              and int(xbmc.getInfoLabel('Container(5004).NumItems') or 0) > 0)
+    if xbmc.getCondVisibility('Window.IsActive(home)'):
+        shown = xbmc.getInfoLabel('Window(Home).Property(Portrait.Tab)')
+        if shown in TABS and not mark(xbmc, shown):
+            # PC 2026-12-18: a live game played from the TV tab and stopped there; the tab came back with its preview pictures over empty lists (nothing could be
+            # tapped) and stayed so, because only its button or the background reload below sets the mark again. The tab on screen reloads at once.
+            state['last_set'] = now
+            return ['SetProperty(Portrait.Seen.%s,1,home)' % shown]
+    # Items, not 'not IsUpdating': on the same PC Container(5004) had its 21 items and still reported updating minutes after the stop, so this never went on.
+    filled = xbmc.getCondVisibility('Window.IsActive(home)') and int(xbmc.getInfoLabel('Container(5004).NumItems') or 0) > 0
     if not filled:
         state['quiet_since'] = None
         return out

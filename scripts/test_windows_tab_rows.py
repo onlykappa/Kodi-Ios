@@ -11,19 +11,23 @@ import home  # noqa: E402
 
 
 class Fake:
-    def __init__(self, playing=False, filled=True, marks=()):
-        self.playing, self.filled, self.marks = playing, filled, set(marks)
+    def __init__(self, playing=False, filled=True, marks=(), tab='', updating=False):
+        self.playing, self.filled, self.marks, self.tab, self.updating = playing, filled, set(marks), tab, updating
 
     def getCondVisibility(self, name):
         if name == 'Player.HasVideo':
             return self.playing
         if name == 'Window.IsActive(home)':
             return self.filled
+        if name == 'Container(5004).IsUpdating':
+            return self.updating
         return False
 
     def getInfoLabel(self, name):
         if name == 'Container(5004).NumItems':
             return '21' if self.filled else '0'
+        if name == 'Window(Home).Property(Portrait.Tab)':
+            return self.tab
         for tab in tab_rows.TABS:
             if name == 'Window(Home).Property(Portrait.Seen.%s)' % tab:
                 return '1' if tab in self.marks else ''
@@ -53,6 +57,21 @@ class TabRows(unittest.TestCase):
         tab_rows.step(Fake(), state, 10)
         tab_rows.step(Fake(filled=False), state, 11)
         self.assertEqual(tab_rows.step(Fake(), state, 10 + tab_rows.QUIET), [])
+
+
+    def test_the_tab_on_screen_reloads_at_once_after_a_video(self):
+        """PC 2026-12-18: a game played from the TV tab and stopped; the tab showed its preview pictures over empty lists and nothing could be tapped."""
+        state = {}
+        tab_rows.step(Fake(playing=True, marks=('movies', 'tv'), tab='tv'), state, 10)
+        self.assertEqual(tab_rows.step(Fake(tab='tv'), state, 11), ['SetProperty(Portrait.Seen.tv,1,home)'])
+        self.assertEqual(tab_rows.step(Fake(tab='tv', marks=('tv',)), state, 11.5), [])             # the other tab still waits for the quiet time
+        self.assertEqual(tab_rows.step(Fake(tab='home'), {}, 11), [])
+
+    def test_a_row_that_reports_updating_with_its_items_counts_as_filled(self):
+        """Same PC: Container(5004) had 21 items and still reported updating minutes later, so the tabs never reloaded."""
+        state, x = {}, Fake(updating=True)
+        tab_rows.step(x, state, 10)
+        self.assertEqual(tab_rows.step(x, state, 10 + tab_rows.QUIET), ['SetProperty(Portrait.Seen.movies,1,home)'])
 
 
 class Gate(unittest.TestCase):
