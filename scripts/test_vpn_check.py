@@ -35,6 +35,9 @@ class Check(unittest.TestCase):
         out = v.assess(HOME, VPN_IP, [WG, dict(WIFI, default=False)], 'Wi-Fi')
         self.assertEqual((out['state'], out['checks'][-1]), (v.UNBOUND, ('Peer engine not on a VPN adapter', False)))
 
+    def test_engine_following_the_system_is_not_enough(self):
+        self.assertEqual(v.assess(HOME, VPN_IP, [WG], '')['state'], v.UNBOUND)
+
     def test_nothing_saved_and_no_answer(self):
         self.assertEqual(v.assess('', VPN_IP, [WG], 'proton0')['state'], v.UNSAVED)
         self.assertEqual(v.assess(HOME, '', [WG], 'proton0')['state'], v.CANNOT)

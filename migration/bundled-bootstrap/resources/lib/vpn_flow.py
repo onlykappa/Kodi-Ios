@@ -35,13 +35,27 @@ def _engine_binding():
         return ''
 
 
-def reading(profile, table_fn=None, address_fn=None, binding_fn=None):
-    """One look at the PC now -> vc.assess()."""
+def _write_engine(key, value):
+    import xbmcaddon
+    xbmcaddon.Addon('plugin.video.elementum').setSetting(key, value)
+
+
+def reading(profile, table_fn=None, address_fn=None, binding_fn=None, write_fn=None):
+    """One look at the PC now -> vc.assess(). When the VPN is on (adapter in use, address not home) and the peer engine is not bound to it, the engine is bound to the VPN adapter first
+    (owner, 2026-12-19), unless the person bound it to something else themselves; a binding the app made earlier moves to a new VPN adapter."""
     home, _ = vc.load_home(profile)
     table = (table_fn or vc.adapters_ps)()
     address = (address_fn or vc.public_address)()
     binding = (binding_fn or _engine_binding)()
-    return vc.assess(home, address, table, binding)
+    found = vc.assess(home, address, table, binding)
+    if found['state'] == vc.UNBOUND and found['adapter'] and (not binding.strip() or binding.strip() == vc.bound_by_app(profile)):
+        try:
+            if vc.bind_engine(write_fn or _write_engine, found['adapter']):
+                vc.note_bound(profile, found['adapter'])
+                found = vc.assess(home, address, table, found['adapter'])
+        except Exception as error:
+            __import__('quiet').note('bind engine', error)
+    return found
 
 
 def learn(profile, show, table_fn=None, address_fn=None):

@@ -37,7 +37,7 @@ class Flow(unittest.TestCase):
     def test_vpn_confirmed_shows_card_d_and_cancel_is_the_first_button(self):
         vc.save_home(self.profile, HOME)
         show = pen(2)
-        self.assertTrue(vf.question(self.profile, show, read=self.read([WG], NOW)))
+        self.assertTrue(vf.question(self.profile, show, read=self.read([WG], NOW, 'proton0')))
         props = show.seen[0][1]
         self.assertEqual((props['pe.tone'], props['pe.b1'], props['pe.b2']), ('green', 'Cancel', 'Stream'))
         self.assertIn('VPN on', props['pe.note'])
@@ -79,10 +79,37 @@ class Flow(unittest.TestCase):
         self.assertFalse(vf.learn(self.profile, pen(2), table_fn=lambda: [WIFI], address_fn=lambda: HOME))
         self.assertEqual(vc.load_home(self.profile)[0], '')
 
+    def test_unbound_engine_is_bound_to_the_vpn_adapter_first(self):
+        vc.save_home(self.profile, HOME)
+        written = {}
+        found = vf.reading(self.profile, table_fn=lambda: [WG], address_fn=lambda: NOW, binding_fn=lambda: '', write_fn=written.__setitem__)
+        self.assertEqual(found['state'], vc.ON)
+        self.assertEqual(written, {'listen_autodetect_ip': 'false', 'listen_interfaces': 'proton0', 'outgoing_interfaces': 'proton0'})
+        self.assertEqual(vc.bound_by_app(self.profile), 'proton0')
+
+    def test_a_binding_the_person_chose_is_left_alone(self):
+        vc.save_home(self.profile, HOME)
+        written = {}
+        found = vf.reading(self.profile, table_fn=lambda: [WG], address_fn=lambda: NOW, binding_fn=lambda: 'Wi-Fi', write_fn=written.__setitem__)
+        self.assertEqual((found['state'], written), (vc.UNBOUND, {}))
+
+    def test_a_binding_the_app_made_moves_to_a_new_vpn_adapter(self):
+        vc.save_home(self.profile, HOME)
+        vc.note_bound(self.profile, 'old0')
+        written = {}
+        found = vf.reading(self.profile, table_fn=lambda: [WG], address_fn=lambda: NOW, binding_fn=lambda: 'old0', write_fn=written.__setitem__)
+        self.assertEqual((found['state'], written['listen_interfaces']), (vc.ON, 'proton0'))
+
+    def test_no_binding_is_made_while_the_vpn_is_off(self):
+        vc.save_home(self.profile, HOME)
+        written = {}
+        vf.reading(self.profile, table_fn=lambda: [WIFI], address_fn=lambda: HOME, binding_fn=lambda: '', write_fn=written.__setitem__)
+        self.assertEqual(written, {})
+
     def test_addresses_g_and_forget(self):
         vc.save_home(self.profile, HOME)
         show = pen(3)
-        self.assertEqual(vf.addresses(self.profile, show, read=self.read([WG], NOW)), 'forgot')
+        self.assertEqual(vf.addresses(self.profile, show, read=self.read([WG], NOW, 'proton0')), 'forgot')
         props = show.seen[0][1]
         self.assertEqual((props['pe.a1.value'], props['pe.a2.value']), (HOME, NOW))
         self.assertEqual(vc.load_home(self.profile)[0], '')
@@ -96,7 +123,7 @@ class Flow(unittest.TestCase):
 
     def test_no_card_available_gives_none(self):
         vc.save_home(self.profile, HOME)
-        self.assertIsNone(vf.question(self.profile, pen(None), read=self.read([WG], NOW)))
+        self.assertIsNone(vf.question(self.profile, pen(None), read=self.read([WG], NOW, 'proton0')))
 
     def test_first_start_asks_once_a_day_until_saved_and_never_after(self):
         shown = []

@@ -84,10 +84,39 @@ def assess(home, address, table, binding):
     if not (in_use and different):
         out['state'] = OFF
         return out
-    tied = (not binding.strip()) or bound_to(binding, vpn)      # the engine follows the system's route (the VPN, checked above) or is bound to the VPN adapter itself; bound to another adapter fails
+    tied = bound_to(binding, vpn)      # the engine must be bound to the VPN adapter, so its traffic stops if the VPN drops (owner, 2026-12-19: bind Elementum to the VPN)
     out['checks'].append(('Peer traffic stays on the VPN' if tied else 'Peer engine not on a VPN adapter', tied))
     out['state'] = ON if tied else UNBOUND
     return out
+
+
+def bind_engine(write, adapter):
+    """Point the peer engine at the VPN adapter (Elementum's own interface settings): it listens and connects only through it, so nothing leaves on another adapter while the VPN is down."""
+    name = str(adapter or '').strip()
+    if not name:
+        return False
+    write('listen_autodetect_ip', 'false')
+    write('listen_interfaces', name)
+    write('outgoing_interfaces', name)
+    return True
+
+
+BOUND = 'engine-binding.json'
+
+
+def bound_by_app(profile):
+    """The adapter name the app last bound the engine to ('' if never): only a binding the app made itself is moved to a new VPN adapter, never one the person chose."""
+    try:
+        with open(os.path.join(profile, BOUND), encoding='utf-8') as handle:
+            return str(json.load(handle).get('adapter') or '')
+    except Exception:
+        return ''
+
+
+def note_bound(profile, adapter):
+    os.makedirs(profile, exist_ok=True)
+    with open(os.path.join(profile, BOUND), 'w', encoding='utf-8', newline='\n') as handle:
+        json.dump({'adapter': adapter}, handle)
 
 
 def store_path(profile):
