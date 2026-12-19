@@ -20,6 +20,7 @@ INNER = CARD_W - 2 * PAD
 INK = 'FF000000'
 AMBER, RED, BLUE = 'FFFF9F0A', 'FFFF453A', 'FF0A84FF'
 STOP, ANOTHER, CLOSE, CANCEL, YES = 9951, 9952, 9953, 9961, 9962
+STOP_PROPERTY = 'KodiIOS.PeerStop'
 
 
 def mode(*names):
@@ -106,35 +107,39 @@ def _wait():
              '<animation effect="rotate" start="0" end="-360" center="auto" time="1200" loop="true" condition="true">Conditional</animation>%s</control>'
              % ((CARD_W - 96) // 2, p.image(0, 0, 96, 96, p.MEDIA + 'qc_arc.png', BLUE)))
     body += _text(158, 56, '[B]%s[/B]' % home('Head'), 'wd_page', p.WHITE)
-    body += _text(222, 44, home('Sub'), 'wd_body', p.GREY, '<scroll>false</scroll>')
+    body += p.label(20, 222, CARD_W - 40, 44, home('Sub'), 'wd_body', p.GREY, 'center', '<aligny>top</aligny><scroll>false</scroll>')
     body += _steps(296)
     body += _tiles(372)
     body += _text(492, 40, home('Drop'), 'wd_caption', p.GREY, '<visible>!String.IsEmpty(Window(home).Property(IOSTorrent.Drop))</visible>')
-    body += _pill(STOP, (CARD_W - 240) // 2, 548, 240, 'FF3A3A3C', 'Stop', p.WHITE, '<onup>%d</onup><ondown>%d</ondown><onleft>%d</onleft><onright>%d</onright>' % ((STOP,) * 4))
+    body += _pill(STOP, (CARD_W - 240) // 2, 548, 240, 'FF3A3A3C', 'Stop', p.WHITE, '<onup>%d</onup><ondown>%d</ondown><onleft>%d</onleft><onright>%d</onright>' % ((STOP,) * 4)
+                 + '<onclick>SetProperty(%s,1,home)</onclick>' % STOP_PROPERTY)     # no script callback needed: the loop reads this property
     return _card(660, mode('wait'), body)
 
 
 def _failed():
     body = _round(40, ring='33FF453A', glyph='triangle-exclamation.png')
     body += _text(158, 56, '[B]%s[/B]' % home('Head'), 'wd_page', p.WHITE)
-    body += _text(222, 44, home('Sub'), 'wd_body', p.GREY, '<scroll>false</scroll>')
+    body += p.label(20, 222, CARD_W - 40, 44, home('Sub'), 'wd_body', p.GREY, 'center', '<aligny>top</aligny><scroll>false</scroll>')
     y = 290
     for n in range(1, 4):
         here = '!String.IsEmpty(Window(home).Property(IOSTorrent.Line.%d.Text))' % n
-        body += p.label(PAD, y, 40, 38, str(n), 'wd_caption', p.WHITE, 'left', '<visible>%s</visible>' % here)
+        body += p.label(PAD, y, 40, 38, '[B]%d[/B]' % n, 'wd_caption', p.WHITE, 'left', '<visible>%s</visible>' % here)
         body += p.label(PAD + 40, y, INNER - 40, 38, home('Line.%d.Sub' % n), 'wd_caption', p.GREY, 'left', '<visible>%s</visible><scroll>false</scroll>' % here)
         y += 40
-    body += p.surface(PAD, 424, INNER, 84, 'round_s.png', p.SURFACE2, 26)
-    body += p.label(PAD + 24, 424, INNER - 48, 84, home('Hint'), 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><wrapmultiline>true</wrapmultiline>')
+    body += p.surface(PAD, 416, INNER, 84, 'round_s.png', p.SURFACE2, 26)
+    body += p.label(PAD + 24, 416, INNER - 48, 84, home('Hint'), 'wd_caption', p.GREY, 'center', '<aligny>center</aligny><wrapmultiline>true</wrapmultiline>')
     body += _pair(540, (ANOTHER, 'Try another stream', p.WHITE, INK), (CLOSE, 'Close', 'FF3A3A3C', p.WHITE))
     return _card(660, mode('failed'), body)
 
 
+FOCUS = ''.join('<onload condition="String.IsEqual(Window.Property(pe.mode),%s)">SetFocus(%d)</onload>' % (m, i) for m, i in (('wait', STOP), ('failed', ANOTHER), ('ask', CANCEL)))
+
+
 def xml():
     dim = p.image(0, 0, 1920, 1080, p.MEDIA + 'white.png', '99000000')
-    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop cards for streaming from peers -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>'
+    return ('<?xml version="1.0" encoding="UTF-8"?>\n<!-- %s, desktop cards for streaming from peers -->\n<window type="dialog"><defaultcontrol always="true">%d</defaultcontrol>%s'
             '<animation effect="fade" start="0" end="100" time="160">WindowOpen</animation><animation effect="fade" start="100" end="0" time="120">WindowClose</animation>'
-            '<controls>%s%s%s%s</controls></window>\n') % (p.MARKER, CANCEL, dim, _ask(), _wait(), _failed())
+            '<controls>%s%s%s%s</controls></window>\n') % (p.MARKER, CANCEL, FOCUS, dim, _ask(), _wait(), _failed())
 
 
 def install(skin):

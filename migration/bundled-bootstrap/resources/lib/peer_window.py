@@ -11,6 +11,7 @@ import threading
 
 FILE = 'IOSWinPeers.xml'
 STOP, ANOTHER, CLOSE, CANCEL, YES = 9951, 9952, 9953, 9961, 9962
+STOP_PROPERTY = 'KodiIOS.PeerStop'      # set by the Stop button in the skin (a window shown without a modal loop gets no script callbacks while the script sleeps)
 FOCUS = {'ask': CANCEL, 'wait': STOP, 'failed': ANOTHER}
 
 
@@ -48,6 +49,9 @@ def _window(mode, props, on_stop=None):
     here = xbmcaddon.Addon('service.kodi.ios.bootstrap').getAddonInfo('path')
     win = Peers(FILE, here, 'Default', '1080i')
     win.answer = None
+    for key, value in props.items():      # set before it opens: a window shown without a modal loop gets onInit late (the script may be asleep in time.sleep)
+        win.setProperty(key, value)
+    win.setProperty('pe.mode', mode)
     return win
 
 
@@ -90,6 +94,8 @@ class Progress:
 
     def create(self, heading, text=''):
         try:
+            import xbmcgui
+            xbmcgui.Window(10000).clearProperty(STOP_PROPERTY)
             win = _window('wait', {}, on_stop=lambda: setattr(self, 'stopped', True))
             win.show()
             self.win = win
@@ -101,11 +107,20 @@ class Progress:
         pass     # the numbers come from IOSTorrent.* on Window(home)
 
     def iscanceled(self):
+        if self.stopped:
+            return True
+        try:
+            import xbmcgui
+            self.stopped = xbmcgui.Window(10000).getProperty(STOP_PROPERTY) == '1'
+        except Exception:
+            pass
         return self.stopped
 
     def close(self):
         win, self.win = self.win, None
         try:
+            import xbmcgui
+            xbmcgui.Window(10000).clearProperty(STOP_PROPERTY)
             if win is not None:
                 win.close()
         except Exception as error:

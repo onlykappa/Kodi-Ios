@@ -21,6 +21,8 @@ class Cards(unittest.TestCase):
         ET.fromstring(text.split('?>', 1)[1])
         for ident in (peercard.STOP, peercard.ANOTHER, peercard.CLOSE, peercard.CANCEL, peercard.YES):
             self.assertIn('<control type="button" id="%d">' % ident, text)
+        self.assertIn('SetProperty(%s,1,home)' % peer_window.STOP_PROPERTY, text)     # Stop works without a script callback
+        self.assertEqual(peercard.STOP_PROPERTY, peer_window.STOP_PROPERTY)
         self.assertEqual(peercard.CANCEL, peer_window.CANCEL)     # the script and the skin agree on the ids
         self.assertEqual((peercard.STOP, peercard.YES, peercard.ANOTHER), (peer_window.STOP, peer_window.YES, peer_window.ANOTHER))
 
@@ -66,6 +68,12 @@ class Cards(unittest.TestCase):
         with mock.patch.object(torrent_prompt.os, 'name', 'nt'), mock.patch.object(peer_window, 'ask', return_value=None):
             self.assertTrue(torrent_prompt.ask(found, Dialog(), stream=True, clock=lambda: 5000.0))     # no card: Kodi's own box
         self.assertEqual(Dialog.asked, 1)
+
+    def test_no_bare_number_is_a_label(self):
+        # Kodi reads a label that is only digits as a string id (the demo showed "Pi..." for "1")
+        import re
+        for text in re.findall(r'<label>([^<]*)</label>', peercard.xml()):
+            self.assertFalse(text.strip().isdigit(), text)
 
     def test_never_on_the_phone(self):
         with mock.patch.object(peer_window.os, 'name', 'posix'):
