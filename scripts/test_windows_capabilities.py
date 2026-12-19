@@ -41,7 +41,8 @@ class Table(unittest.TestCase):
             self.assertTrue(row['reason'], name)
             if row['status'] != 'supported':
                 self.assertTrue(row['instead'], name)
-        self.assertEqual(capabilities.unsupported(), ['airplay', 'notifications_when_closed', 'preparation_conversion'])
+        self.assertEqual(capabilities.unsupported(), ['notifications_when_closed', 'preparation_conversion'])
+        self.assertEqual(table['airplay']['status'], 'experimental')   # owner, 2026-12-19: streams worked; downloads and repeat streams untested
 
     def test_table_holds_no_secrets_or_private_paths(self):
         text = json.dumps(capabilities.table()).lower()
@@ -53,7 +54,7 @@ class Table(unittest.TestCase):
             target = Path(folder) / 'addon_data' / service.ID / 'capabilities.json'
             service.atomic(target, {'schema': 1, 'capabilities': capabilities.table()})
             data = json.loads(target.read_text(encoding='utf-8'))
-            self.assertEqual(data['capabilities']['airplay']['status'], 'unsupported')
+            self.assertEqual(data['capabilities']['airplay']['status'], 'experimental')
 
 
 class IosOnlyHelpersDegrade(unittest.TestCase):

@@ -1,7 +1,7 @@
 """What the Windows edition supports, says plainly, and does instead (DEC-WIN-003).
 
 One table, published to the profile so pages and diagnostics can read it. No account or media data.
-Status: supported | limited | unsupported. Compatible with Kodi's embedded Python 3.8.
+Status: supported | limited | experimental | unsupported. Compatible with Kodi's embedded Python 3.8.
 """
 TABLE = {
     'sign_in_browser': ('supported', 'Account sign-in opens http/https links in the default browser (os.startfile).',
@@ -17,8 +17,9 @@ TABLE = {
     'preparation_conversion': ('unsupported', 'iOS converts downloads (re-encode, AI upscale) with a native converter inside the app. '
                                'The Windows edition only remuxes (see preparation_remux): no re-encode, no AI upscale.',
                                'Downloads are kept as downloaded unless a remux makes them open faster.'),
-    'airplay': ('unsupported', 'Apple AirPlay sending is an iOS framework; Kodi for Windows has no AirPlay sender.',
-                'None built in. Windows can mirror the whole screen to a TV (Win+K, Miracast) outside the app; not tested.'),
+    'airplay': ('experimental', 'Play on TV sends to AirPlay TVs and Rokus from the PC through the packed helper. '
+                'Streams have worked on the TV; videos downloaded to this PC and more than one stream in a row are not tested yet (owner, 2026-12-19).',
+                'If a send fails, play on the PC, or mirror the whole screen with Win+K (Miracast, not tested).'),
     'notifications_when_closed': ('unsupported', 'iOS schedules lock-screen notifications that fire with the app closed. '
                                   'Windows has no equivalent without a separate background component.',
                                   'In-app notices and toasts while Kodi is open.'),
@@ -26,7 +27,7 @@ TABLE = {
               'Very long paths (over 260 characters) are not supported until Windows long-path mode is verified.',
               'Keep the portable folder near the drive root.'),
 }
-STATUSES = ('supported', 'limited', 'unsupported')
+STATUSES = ('supported', 'limited', 'experimental', 'unsupported')
 
 
 def table():
