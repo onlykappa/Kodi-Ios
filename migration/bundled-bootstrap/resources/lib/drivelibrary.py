@@ -85,6 +85,9 @@ def parse(name):
  base=os.path.splitext(str(name))[0] if is_video(name) else str(name)
  text=re.sub(r'[._]+',' ',base)
  text=re.sub(r'\[[^\]]*\]','',text).strip()
+ # PC 2026-12-19 (a P2P download's row read "www UIndex org - The Office US · S2 E1"): a leading site tag is not the title
+ text=re.sub(r'^(?:www\s+)?[a-z0-9-]+\s+(?:com|org|net|to|io|me|cc|tv|ws|se|mx|nz|co|is|info|xyz|lol)\s*[-–]+\s*','',text,flags=re.I).strip() or text
+ text=re.sub(r'^[\s\-–]+','',text) or text      # '[ www.site.com ] - Movie' leaves the dash behind
  found={'title':'','year':'','season':'','episode':''}
  m=re.search(r'\bS(\d{1,2})[ .-]?E(\d{1,3})\b',text,re.I) or re.search(r'\b(\d{1,2})x(\d{2,3})\b',text)
  if m:found.update(season=str(int(m.group(1))),episode=str(int(m.group(2))))
