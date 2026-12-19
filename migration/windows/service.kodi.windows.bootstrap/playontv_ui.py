@@ -727,6 +727,7 @@ def _converter(source, playing, pressed, background=False):
             xbmc.log('Kodi Windows play on TV: container is not MP4, remuxing for the TV', xbmc.LOGINFO)
         video, sound = (xbmc.getInfoLabel('VideoPlayer.VideoCodec') or '').lower(), (xbmc.getInfoLabel('VideoPlayer.AudioCodec') or '').lower()
         facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the file
+        facts['hdr'] = bool((xbmc.getInfoLabel('VideoPlayer.HdrType') or '').strip())      # hdr10 / dolbyvision / hlg: an H.264 picture gets normal colours (airplay_convert.hdr_video)
 
         own = 'action=own_play' in (xbmc.getInfoLabel('Player.Filenameandpath') or '')      # the app's own stream route (never a Drive library film): its loopback link takes several connections
 

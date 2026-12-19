@@ -118,6 +118,24 @@ def video_args(name):
     return ['-c:v', 'libx264', '-preset', 'veryfast', '-crf', '20', '-pix_fmt', 'yuv420p']
 
 
+QSV_TONEMAP = 'vpp_qsv=tonemap=1:format=nv12:out_color_matrix=bt709:out_color_primaries=bt709:out_color_transfer=bt709'
+CPU_TONEMAP = 'zscale=t=linear:npl=100,format=gbrpf32le,zscale=p=bt709,tonemap=hable:desat=0,zscale=t=bt709:m=bt709:r=tv,format=yuv420p'
+
+
+def hdr_video(name):
+    """Picture options for an HDR (HDR10, HLG, Dolby Vision) source that becomes H.264: the TV takes no HDR in H.264. PC 2026-12-18, an HDR10 episode to an Apple TV 4K: the H.264
+    pieces kept the bt2020/PQ tags, the TV read four of them, said 'playing' with nothing loaded and showed no picture. The colours are mapped to normal (bt709) ones: on the Intel chip
+    (decoded and mapped there, 2x the speed of playing from a debrid link), else on the processor (about 1.1x on that PC)."""
+    if name == 'h264_qsv':
+        return ['-vf', QSV_TONEMAP, '-c:v', 'h264_qsv', '-global_quality', '23']
+    return ['-vf', CPU_TONEMAP] + [x for x in video_args(name) if x not in ('-pix_fmt', 'yuv420p', 'nv12')]
+
+
+def input_args(args):
+    """Options that go before -i: the Intel chip decodes the picture when the colours are mapped there."""
+    return ['-hwaccel', 'qsv', '-hwaccel_output_format', 'qsv'] if QSV_TONEMAP in args else []
+
+
 def plan(info, subs='all', h264=None):
     """ffmpeg options for the picture and sound of a file whose `ffmpeg -i` facts (windows_convert.parse_info) are given: (arguments, says, playable)."""
     streams = info.get('streams') or []
@@ -127,7 +145,9 @@ def plan(info, subs='all', h264=None):
         return [], 'no picture', False
     codec = (video.get('codec') or '').lower()
     args = ['-map', '0:v:0']
-    if codec == 'hevc' and h264:
+    if codec == 'hevc' and h264 and info.get('hdr'):
+        args += hdr_video(h264)
+    elif codec == 'hevc' and h264:
         args += video_args(h264)      # a third-party receiver (or one that did not play the copied picture): H.264, which every receiver plays
     elif codec == 'hevc':
         args += ['-c:v', 'copy', '-tag:v', 'hvc1']
@@ -149,7 +169,9 @@ def plan(info, subs='all', h264=None):
             args += ['-map', '0:%d' % index]
         if kept:
             args += ['-c:s', 'mov_text'] + ENGLISH_DEFAULT
-    return args, '%s picture %s, sound %s' % ('copied' if codec in ('hevc', 'h264') else 'encoded', codec or '?', ((audio or {}).get('codec') or 'none')), True
+    copied = codec == 'h264' or (codec == 'hevc' and not h264)      # the log said 'copied picture hevc' while it was encoded to H.264 (PC 2026-12-18)
+    return args, '%s picture %s%s, sound %s' % ('copied' if copied else 'encoded', codec or '?', ' to H.264 (%s)%s' % (h264, ', HDR colours mapped' if info.get('hdr') else '') if (h264 and codec == 'hevc') else '',
+                                                 ((audio or {}).get('codec') or 'none')), True
 
 
 class Converter(object):
@@ -176,7 +198,9 @@ class Converter(object):
         import windows_convert
         done = subprocess.run([self.ffmpeg, '-hide_banner', '-i', self.source], capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=60,
                               creationflags=NO_WINDOW)
-        return windows_convert.parse_info(done.stderr or '')
+        found = windows_convert.parse_info(done.stderr or '')
+        found['hdr'] = any(x in (done.stderr or '') for x in ('smpte2084', 'arib-std-b67'))      # PQ (HDR10, Dolby Vision) or HLG
+        return found
 
     def start(self):
         if not self.adopt:
@@ -286,7 +310,7 @@ class Converter(object):
     def _run(self, args, out):
         """One ffmpeg run to `out`; True when the file is whole. self.refused says a subtitle track was the reason it stopped."""
         self.refused = False
-        command = [self.ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', getattr(self, 'local', None) or self.source] + args + ['-dn', '-movflags', '+faststart', out]
+        command = [self.ffmpeg, '-y', '-hide_banner', '-loglevel', 'error'] + input_args(args) + ['-i', getattr(self, 'local', None) or self.source] + args + ['-dn', '-movflags', '+faststart', out]
         self.process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, creationflags=NO_WINDOW)
         deadline = time.monotonic() + LIMIT
         while self.process.poll() is None:

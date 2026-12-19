@@ -46,7 +46,7 @@ def command(ffmpeg, source, args, folder, kind='fmp4'):
         tail = ['-hls_segment_type', 'mpegts', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.ts', 'index.m3u8']
     else:
         tail = ['-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8']      # relative: ffmpeg puts the init file beside where it runs, so it runs in `folder`
-    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error', '-i', source] + args + ['-sn', '-dn', '-f', 'hls', '-hls_time', str(SEGMENT), '-hls_playlist_type', 'event'] + tail
+    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error'] + airplay_convert.input_args(args) + ['-i', source] + args + ['-sn', '-dn', '-f', 'hls', '-hls_time', str(SEGMENT), '-hls_playlist_type', 'event'] + tail
 
 
 def segments_in(playlist_text):
@@ -74,8 +74,12 @@ def lighter(args):
     """A picture that has to be encoded is made at no more than 1080 lines with the fastest x264 preset (4K veryfast ran at 0.5x on this PC, 1080p ultrafast at 1.4x). A copied picture is left alone."""
     args = list(args)
     if '-c:v' in args and args[args.index('-c:v') + 1] == 'libx264':
-        at = args.index('-c:v')
-        args[at:at] = ['-vf', "scale=-2:'min(1080,ih)'"]
+        if '-vf' in args:      # the HDR colour mapping (airplay_convert.hdr_video): one filter chain, scaled at its end
+            at = args.index('-vf') + 1
+            args[at] = args[at] + ",scale=-2:'min(1080,ih)'"
+        else:
+            at = args.index('-c:v')
+            args[at:at] = ['-vf', "scale=-2:'min(1080,ih)'"]
         if 'veryfast' in args:
             args[args.index('veryfast')] = 'ultrafast'
     return args

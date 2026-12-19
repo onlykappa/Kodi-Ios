@@ -838,6 +838,32 @@ class StreamedCast(unittest.TestCase):
         finally:
             c.stop()
 
+    def test_an_hdr_picture_made_into_h264_gets_normal_colours(self):
+        """PC 2026-12-18: an HDR10 episode encoded to H.264 kept its bt2020/PQ tags; the Apple TV read four pieces and showed no picture."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import airplay_convert as c
+        import airplay_stream as st
+        hdr = {'streams': [{'kind': 'video', 'codec': 'hevc'}, {'kind': 'audio', 'codec': 'eac3'}], 'hdr': True}
+        args, says, ok = c.plan(hdr, subs='none', h264='h264_qsv')
+        self.assertTrue(ok)
+        self.assertIn(c.QSV_TONEMAP, args)
+        self.assertEqual(c.input_args(args), ['-hwaccel', 'qsv', '-hwaccel_output_format', 'qsv'])
+        line = st.command('ffmpeg', 'src', args, 'out', 'ts')
+        self.assertLess(line.index('-hwaccel'), line.index('-i'))
+        self.assertEqual(says, 'encoded picture hevc to H.264 (h264_qsv), HDR colours mapped, sound eac3')
+        args, _, _ = c.plan(hdr, subs='none', h264='libx264')
+        self.assertIn(c.CPU_TONEMAP, args[args.index('-vf') + 1])
+        self.assertEqual(c.input_args(args), [])
+        light = st.lighter(args)
+        self.assertEqual(light.count('-vf'), 1)
+        self.assertTrue(light[light.index('-vf') + 1].endswith("scale=-2:'min(1080,ih)'"))
+        sdr = dict(hdr, hdr=False)
+        args, says, _ = c.plan(sdr, subs='none', h264='h264_qsv')
+        self.assertNotIn(c.QSV_TONEMAP, args)
+        self.assertEqual(says, 'encoded picture hevc to H.264 (h264_qsv), sound eac3')
+        args, says, _ = c.plan(sdr, subs='none')
+        self.assertEqual(says, 'copied picture hevc, sound eac3')
+
     def test_an_encoder_that_is_listed_but_does_not_run_is_not_used(self):
         """PC 2026-12-18 (Intel graphics): h264_nvenc is listed by ffmpeg everywhere, was picked, and failed at once."""
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
