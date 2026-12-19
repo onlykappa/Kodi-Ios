@@ -1810,3 +1810,36 @@ class TapAndBackgroundShareOneRun(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class PreparingBolt(unittest.TestCase):
+    """Approved board v4 (owner 2026-12-19): green bolt for the fast method, outline bolt with the real reason for the slow one, only on the Preparing card."""
+
+    def maker(self, **kw):
+        import threading
+        import airplay_stream
+        m = airplay_stream.StreamConverter.__new__(airplay_stream.StreamConverter)
+        m.cancelled, m.adopt = threading.Event(), None
+        for k, v in kw.items():
+            setattr(m, k, v)
+        return m
+
+    def test_pieces_as_they_are_made_are_the_fast_bolt(self):
+        props = pt.method_props(self.maker())
+        self.assertEqual(props['pt_bolt'], 'fast')
+        self.assertIn('Green bolt', props['pt_why'])
+
+    def test_each_slow_reason_has_its_own_line(self):
+        too_slow = pt.method_props(self.maker(too_slow=True))
+        self.assertEqual(too_slow['pt_bolt'], 'slow')
+        self.assertIn('converts slower than the video plays', too_slow['pt_why'])
+        prepared = pt.method_props(self.maker(adopt='a background run'))
+        self.assertIn('already being prepared in the background', prepared['pt_why'])
+        import airplay_convert
+        import threading
+        whole = airplay_convert.Converter.__new__(airplay_convert.Converter)
+        whole.cancelled, whole.adopt = threading.Event(), None      # the fast method switched off: the plain whole-file converter
+        self.assertIn('switched off', pt.method_props(whole)['pt_why'])
+
+    def test_a_video_sent_as_it_is_has_no_bolt(self):
+        self.assertEqual(pt.method_props(None), {'pt_bolt': '', 'pt_why': ''})

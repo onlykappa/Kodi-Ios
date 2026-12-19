@@ -138,6 +138,43 @@ def _pin():
     return _card(520, state('pin'), body)
 
 
+BOLT, BOLT_LINE = 'pt_bolt.png', 'pt_bolt_line.png'      # the fast method's solid bolt and the slow method's outline one (white, tinted here)
+WHY = 'String.IsEqual(Window.Property(pt.stage),1) + !String.IsEmpty(Window.Property(pt.bolt))'      # only while it prepares, and only for a converted video
+WHY_H = 84                        # the card grows by the reason line under Stop
+
+
+def _bolt_shape():
+    """The bolt's corners in a 24-unit box (the outline icon of board v4)."""
+    return [(13, 2), (3, 14), (12, 14), (11, 22), (21, 10), (12, 10)]
+
+
+def _bolt_distance(points, x, y):
+    """Signed distance from (x, y) to the bolt's edge: negative inside (even-odd rule; the bolt is not convex)."""
+    import math
+    near, inside = 1e9, False
+    for a, b in zip(points, points[1:] + points[:1]):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        t = max(0.0, min(1.0, ((x - a[0]) * dx + (y - a[1]) * dy) / float(dx * dx + dy * dy)))
+        near = min(near, math.hypot(x - a[0] - t * dx, y - a[1] - t * dy))
+        if (a[1] > y) != (b[1] > y) and x < a[0] + (y - a[1]) * dx / float(dy):
+            inside = not inside
+    return -near if inside else near
+
+
+def bolt_png(size=96, outline=False, png=None):
+    """The bolt as white PNG bytes on transparent: solid, or a 2-unit outline with round joins. portrait.png draws it."""
+    png = png or p.png
+    scale = size / 24.0
+    points = _bolt_shape()
+
+    def pixel(px, py):
+        d = _bolt_distance(points, (px + .5) / scale, (py + .5) / scale)
+        edge = (abs(d) - 1.0) if outline else d
+        alpha = max(0.0, min(1.0, .5 - edge * scale))
+        return (255, 255, 255, int(255 * alpha)) if alpha > 0 else (0, 0, 0, 0)
+    return png(size, size, pixel)
+
+
 def _connect():
     size = 150
     x = (CARD_W - size) // 2
@@ -156,7 +193,19 @@ def _connect():
         body += p.image(d0 + (k - 1) * (dot + gap), 392, dot, dot, p.MEDIA + 'dot.png', '33FFFFFF', border=7)
         body += p.image(d0 + (k - 1) * (dot + gap), 392, dot, dot, p.MEDIA + 'dot.png', p.WHITE, '<visible>%s</visible>' % reached, border=7)
     body += _pill(STOP, 452, p.SURFACE2, 'Stop', STOP, STOP)
-    return _card(592, state('connect'), body)
+    # Approved board v4 (owner 2026-12-19): a bolt in the top-right corner of this card only while it prepares (green and solid: pieces feed the TV as they are made; outline: the whole
+    # file first) and one light grey line under Stop with what it means and, for the slow one, its real reason. The Playing page is unchanged.
+    fast = 'String.IsEqual(Window.Property(pt.bolt),fast)'
+    body += p.image(CARD_W - 40 - 48, 36, 48, 48, p.MEDIA + BOLT, p.GREEN, '<visible>%s + %s</visible>' % (WHY, fast))
+    body += p.image(CARD_W - 40 - 48, 36, 48, 48, p.MEDIA + BOLT_LINE, p.GREY, '<visible>%s + !%s</visible>' % (WHY, fast))
+    body += p.label(PAD, 540, INNER, 76, prop('pt.why'), 'wd_caption', p.GREY, 'center', '<aligny>top</aligny><wrapmultiline>true</wrapmultiline><visible>%s</visible>' % WHY)
+    # The card is as tall as the grown face; without the line it shows the 592 face and moves down by half the difference, so it is centred as before.
+    tall = 592 + WHY_H
+    faces = (p.surface(0, 0, CARD_W, 592, 'group.png', p.SURFACE, 72, '<visible>!%s</visible>' % WHY.replace(' + ', ' + ').join(('[', ']')))
+             + p.surface(0, 0, CARD_W, tall, 'group.png', p.SURFACE, 72, '<visible>%s</visible>' % WHY))
+    return ('<control type="group"><visible>%s</visible><centerleft>50%%</centerleft><centertop>50%%</centertop><width>%d</width><height>%d</height>'
+            '<animation effect="slide" end="0,%d" time="0" condition="!%s">Conditional</animation>%s%s</control>'
+            % (state('connect'), CARD_W, tall, WHY_H // 2, WHY.join(('[', ']')), faces, body))
 
 
 def _error():
@@ -342,5 +391,12 @@ def install(skin):
         if target.is_file() and target.read_text(encoding='utf-8') == text:
             continue
         target.write_text(text, encoding='utf-8')
+        done.append(name)
+    for name, data in ((BOLT, bolt_png()), (BOLT_LINE, bolt_png(outline=True))):
+        target = Path(skin) / 'extras' / 'portrait' / name
+        if target.is_file() and target.read_bytes() == data:
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
         done.append(name)
     return done

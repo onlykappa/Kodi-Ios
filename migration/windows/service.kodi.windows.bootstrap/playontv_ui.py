@@ -33,6 +33,28 @@ ACTIONS_PAUSE = (12, 68, 79, 229)   # Pause (the Space key), Play, Player Play, 
 PIN_MODELS = ('appletv', 'audioaccessory', 'gen2', 'gen3', 'gen4', 'homepod')    # Apple TV and HomePod ask for a PIN the first time; the PIN is asked before a long preparation, not after it
 
 
+SLOW_WHY = {
+    'off': 'Outline bolt: the slow method. The fast method is switched off, so it prepares the whole file first.',
+    'too_slow': 'Outline bolt: the slow method. This PC converts slower than the video plays, so it prepares the whole file first.',
+    'prepared': 'Outline bolt: the slow method. This video was already being prepared in the background, so it finishes that file first.',
+}
+FAST_LINE = 'Green bolt: this is the fast method. The TV starts in seconds.'
+
+
+def method_props(maker):
+    """pt.bolt (fast | slow | '') and pt.why for the Preparing card (approved board v4, 2026-12-19): the green bolt while pieces feed the TV as they are made, the outline bolt and its real
+    reason for the whole-file route. Nothing for a video sent as it is (no converter)."""
+    if maker is None or not hasattr(maker, 'cancelled'):
+        return {'pt_bolt': '', 'pt_why': ''}
+    try:
+        kind, why = maker.method() if callable(getattr(maker, 'method', None)) else ('slow', 'prepared' if getattr(maker, 'adopt', None) else 'off')
+    except Exception:   # noqa: BLE001
+        return {'pt_bolt': '', 'pt_why': ''}
+    if kind == 'fast':
+        return {'pt_bolt': 'fast', 'pt_why': FAST_LINE}
+    return {'pt_bolt': 'slow', 'pt_why': SLOW_WHY.get(why, SLOW_WHY['off'])}
+
+
 def asks_pin(model):
     """True for an Apple TV or HomePod. The scan gives pyatv's model name ('DeviceModel.AppleTV4KGen3', 'DeviceModel.Gen4K'), not the raw 'AppleTV14,1': PC 2026-12-18, the
     check looked for 'AppleTV' at the start, never matched, and an unpaired Apple TV 4K was asked for its PIN only after 4.4 min of preparing (the send then failed)."""
@@ -352,6 +374,7 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
             box = {}
             worker = preparing(box)
         while worker.is_alive():
+            show_method(maker)      # a run found too slow turns the bolt to the outline one while the card is up
             try:
                 kind_, value = events.get(timeout=0.25)
             except queue.Empty:
@@ -370,6 +393,13 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
         if 'error' in box:
             raise box['error']
         return box.get('link')
+
+    def show_method(maker):
+        props = method_props(maker)
+        if props != shown.get('method'):
+            shown['method'] = props
+            say(**props)
+            log('timeline %s: method %s%s' % (stamp(), props['pt_bolt'] or 'none', (' (%s)' % props['pt_why']) if props['pt_bolt'] == 'slow' else ''))
 
     def start(device):
         """True when the TV started the video. Pairs first when the TV asks; None when the person backed out."""
@@ -390,6 +420,8 @@ def run(url, name, poster='', facts='', tint='', log=None, web=False, local='', 
                 return None
             stage(1, 'Preparing for your TV', 'Making the video TV friendly. This can take a minute.')
         maker = getattr(url, '__self__', None)       # the converter's start: tell it what this receiver needs
+        if kind == 'convert':
+            show_method(maker)
         if maker is not None and hasattr(maker, 'h264'):
             maker.h264 = wants_h264(profile, device)
             if maker.h264:

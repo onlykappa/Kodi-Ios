@@ -314,6 +314,15 @@ class StreamConverter(airplay_convert.Converter):
         """True when the picture made does not depend on the TV, so it can start at the press, while TVs are searched (TS pieces: HEVC is made H.264 for every TV)."""
         return self.kind == 'ts' and not self.adopt
 
+    def method(self):
+        """('fast', '') while pieces feed the TV as they are made; ('slow', why) for the whole-file route: 'prepared' (a background run already made it), 'too_slow' (this PC
+        makes the picture slower than it plays). The Preparing card's bolt (approved board v4, 2026-12-19) follows this; it can turn slow while the card is up."""
+        if self.adopt:
+            return 'slow', 'prepared'
+        if getattr(self, 'too_slow', False):
+            return 'slow', 'too_slow'
+        return 'fast', ''
+
     def start(self):
         if self.adopt:
             return super().start()      # the service already made (or is making) the whole file: wait for that, as before
@@ -370,6 +379,7 @@ class StreamConverter(airplay_convert.Converter):
                         pass
                 if self.cancelled.is_set():
                     return None
+                self.too_slow = True        # the card's bolt turns to the outline one with its reason
                 # Now that this route is the default (2026-12-18), a picture this PC cannot make in time still plays: the whole-file route (it starts later, without gaps)
                 return airplay_convert.Converter.start(self)
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))

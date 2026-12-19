@@ -2844,8 +2844,35 @@ class PlayOnTVPages(unittest.TestCase):
     def test_installs_once(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / '1080i').mkdir()
-            self.assertEqual(sorted(playontv.install(tmp)), sorted([playontv.CARD_FILE, playontv.NOW_FILE]))
+            self.assertEqual(sorted(playontv.install(tmp)), sorted([playontv.CARD_FILE, playontv.NOW_FILE, playontv.BOLT, playontv.BOLT_LINE]))
             self.assertEqual(playontv.install(tmp), [])
+
+
+class PreparingBoltCard(unittest.TestCase):
+    """Approved board v4: the bolt sits in the Preparing card's top-right corner and one grey line under Stop, both only at stage 1 with a method said."""
+
+    def test_the_bolts_and_the_line_show_only_while_it_prepares(self):
+        card = ET.fromstring(playontv.card_window().split('\n', 1)[1])
+        bolts = [c for c in card.iter('control') if (c.findtext('texture') or '').endswith(('pt_bolt.png', 'pt_bolt_line.png'))]
+        self.assertEqual(len(bolts), 2)
+        for c in bolts:
+            self.assertIn('String.IsEqual(Window.Property(pt.stage),1)', c.findtext('visible'))
+        self.assertEqual(bolts[0].find('texture').get('colordiffuse'), playontv.p.GREEN)
+        why = [c for c in card.iter('control') if c.findtext('label') == '$INFO[Window.Property(pt.why)]']
+        self.assertEqual(len(why), 1)
+        self.assertGreater(int(why[0].findtext('top')), 524)       # under Stop (452 + 72)
+
+    def test_the_bolt_images_are_drawn_and_placed(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as skin:
+            (Path(skin) / '1080i').mkdir()
+            done = playontv.install(skin)
+            self.assertIn('pt_bolt.png', done)
+            for name in ('pt_bolt.png', 'pt_bolt_line.png'):
+                self.assertTrue((Path(skin) / 'extras/portrait' / name).read_bytes().startswith(b'\x89PNG'))
+            self.assertEqual(playontv.install(skin), [])
+
+
 class PageScrollBar(unittest.TestCase):
     def test_a_page_with_a_scrolling_column_gets_one_slim_bar_linked_to_it(self):
         text = '<window><controls><control type="grouplist" id="9300"><top>0</top></control></controls></window>'
