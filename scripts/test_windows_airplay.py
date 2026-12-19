@@ -1602,12 +1602,21 @@ class LiveRemux(unittest.TestCase):
         import airplay_stream as st
         self.st = st
 
-    def test_it_is_off_unless_the_switch_file_is_there(self):
+    def test_it_is_on_with_ts_pieces_unless_switched_off(self):
+        """Owner 2026-12-18: the live route played in 22 s with the whole length and seeks; the build has it on."""
         with tempfile.TemporaryDirectory() as profile:
-            self.assertFalse(self.st.enabled(profile))
-            open(os.path.join(profile, self.st.FLAG), 'w').close()
             self.assertTrue(self.st.enabled(profile))
-        self.assertFalse(self.st.enabled(None))
+            self.assertEqual(self.st.mode(profile), 'ts')
+            Path(profile, self.st.FLAG).write_text('fmp4', encoding='utf-8')
+            self.assertEqual(self.st.mode(profile), 'fmp4')
+            Path(profile, self.st.FLAG).write_text('ts', encoding='utf-8')
+            self.assertEqual(self.st.mode(profile), 'ts')
+            open(os.path.join(profile, self.st.OFF), 'w').close()
+            self.assertFalse(self.st.enabled(profile))
+        self.assertTrue(self.st.enabled(None))
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/airplay_stream.py').read_text(encoding='utf-8')
+        self.assertIn("want = airplay_convert.encoder(self.ffmpeg) if (self.h264 or (self.kind == 'ts' and hevc)) else None", text)
+        self.assertIn('return airplay_convert.Converter.start(self)', text)      # a picture made slower than it plays: the whole-file route, not a failed send
 
     def test_the_playlist_is_counted_and_the_end_seen(self):
         text = '#EXTM3U\n#EXT-X-MAP:URI="init.mp4"\n#EXTINF:6,\nseg00000.m4s\n#EXTINF:6,\nseg00001.m4s\n'

@@ -22,21 +22,25 @@ NO_WINDOW = getattr(subprocess, 'CREATE_NO_WINDOW', 0)
 TYPES = {'.m3u8': 'application/vnd.apple.mpegurl', '.m4s': 'video/iso.segment', '.mp4': 'video/mp4', '.ts': 'video/mp2t'}
 
 
+OFF = 'cast_live_remux.off'
+
+
 def enabled(profile):
-    """True when the person's test switch is on: the file `cast_live_remux.on` in the profile folder."""
+    """On unless the profile has `cast_live_remux.off`. Owner 2026-12-18 on the PC (Apple TV 4K, a 1.5 GB HDR10 MKV episode): the whole-file route took 4+ min and the
+    TV showed nothing; this route played in 22 s with the whole length and seeks ('it worked nice'), and the owner asked for a build with it."""
     try:
-        return os.path.isfile(os.path.join(profile, FLAG))
+        return not os.path.isfile(os.path.join(profile, OFF))
     except (OSError, TypeError):
-        return False
+        return True
 
 
 def mode(profile):
-    """'ts' when the switch file says so (MPEG-TS segments, for the TV that stops an fMP4 playlist early), else 'fmp4'."""
+    """'ts' (MPEG-TS pieces, the form that played on the owner's Apple TV) unless the switch file `cast_live_remux.on` says fmp4."""
     try:
         with open(os.path.join(profile, FLAG), encoding='utf-8') as handle:
-            return 'ts' if 'ts' in handle.read().lower() else 'fmp4'
+            return 'fmp4' if 'fmp4' in handle.read().lower() else 'ts'
     except (OSError, TypeError):
-        return 'fmp4'
+        return 'ts'
 
 
 ENCODED_SEGMENT = 4      # seconds per piece when the picture is encoded: ffmpeg places the keyframes, so the TV is told after 3 x 4 s, not after 3 pieces of the source's
@@ -313,9 +317,10 @@ class StreamConverter(airplay_convert.Converter):
         unmark = airplay_prewarm.tap_mark(self.source)      # the background run keeps off this source while this one reads it
         try:
             info = self.info or self.facts()
-            want = airplay_convert.encoder(self.ffmpeg) if self.h264 else None
-            args, self.says, playable = airplay_convert.plan(info, subs='none', h264=want)
             hevc = any((x.get('codec') or '').lower() == 'hevc' for x in info.get('streams') or [] if x.get('kind') == 'video')
+            # TS pieces take no HEVC on an Apple TV: an HEVC picture is made H.264 for every TV, not only one remembered after a failure (the first send to a new TV played nothing)
+            want = airplay_convert.encoder(self.ffmpeg) if (self.h264 or (self.kind == 'ts' and hevc)) else None
+            args, self.says, playable = airplay_convert.plan(info, subs='none', h264=want)
             self.encoded, self.copied_hevc = bool(want and hevc), bool(hevc and not want)
             args = lighter(args)
             segment = SEGMENT
@@ -351,9 +356,11 @@ class StreamConverter(airplay_convert.Converter):
             if speed < MIN_SPEED and not ended and not self.copied_hevc and 'copied' not in self.says:
                 # Owner 2026-12-15 (a 4K AV1 film, 9.8 GB, re-encoded): 3 segments took 77 s, the TV played 12 s, ran out of picture and stopped. A source that has to be re-encoded
                 # more slowly than it plays can never be fed to the TV without gaps: say so instead of starting it.
-                self.log('stream: this video is re-encoded at %.2fx, slower than it plays: not started' % speed)
+                self.log('stream: this video is re-encoded at %.2fx, slower than it plays: the whole file is made first instead' % speed)
                 self.process.kill()
-                return None
+                self.process = None
+                # Now that this route is the default (2026-12-18), a picture this PC cannot make in time still plays: the whole-file route (it starts later, without gaps)
+                return airplay_convert.Converter.start(self)
             self.log('timeline +%.1f s: stream: %d segments made, handing the playlist to the TV' % (self.since(), made))
             self.activity = Activity()
             self.duration = 0.0
