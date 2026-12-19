@@ -35,7 +35,7 @@ def no_service_text(why, vpn, has_key):
     return head + '. Use a VPN to stream from peers'
 
 
-def announce_no_service(why, vpn, has_key, windows=None, say=None):
+def no_service_notice(why, vpn, has_key, windows=None, say=None):
     """The "no streaming service ... peers" notification. Windows (owner, 2026-12-19): not shown, the peer card and the VPN card that follow say what is happening (the toast was a plain Kodi
     banner over the tab bar, cut off, and its VPN advice read the phone's hint, which cannot tell on a PC). The one about AllDebrid blocking the VPN is different advice and stays."""
     on_pc = (_os_name.name == 'nt') if windows is None else windows
@@ -865,7 +865,7 @@ def _main(argv, deps=None):
             state = vpn_hint.current(cache_tune.local_address, cache_tune.interfaces)['state']
         except Exception:
             state = 'unknown'
-        announce_no_service(getattr(result, 'why', ''), state, bool(deps.get('token')))
+        no_service_notice(getattr(result, 'why', ''), state, bool(deps.get('token')))
         peers = deps.get('peers')
         if peers is None:
             import provider_fallback_hooks

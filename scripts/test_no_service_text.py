@@ -19,12 +19,12 @@ class Text(unittest.TestCase):
  def test_the_pc_shows_no_toast_but_keeps_the_vpn_block_one(self):
   said=[]
   for why in ('','slow_fetch','service_refused'):
-   self.assertFalse(own_play.announce_no_service(why,'unknown',False,windows=True,say=said.append))
+   self.assertFalse(own_play.no_service_notice(why,'unknown',False,windows=True,say=said.append))
   self.assertEqual(said,[])
-  self.assertTrue(own_play.announce_no_service('vpn_blocked','unknown',True,windows=True,say=said.append))
+  self.assertTrue(own_play.no_service_notice('vpn_blocked','unknown',True,windows=True,say=said.append))
   self.assertTrue(said[0].startswith('AllDebrid blocks this VPN'))
  def test_the_phone_text_is_unchanged(self):
   said=[]
-  self.assertTrue(own_play.announce_no_service('','unknown',False,windows=False,say=said.append))
+  self.assertTrue(own_play.no_service_notice('','unknown',False,windows=False,say=said.append))
   self.assertEqual(said,['No streaming service is signed in. Use a VPN to stream from peers'])
 if __name__=='__main__':unittest.main()
