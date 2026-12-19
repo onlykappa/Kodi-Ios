@@ -507,7 +507,9 @@ def build(inp, now):
     for d in inp.get('torrents') or ():
         add({'kind': 'down', 'title': d.get('title', ''), 'name': d.get('title', ''), 'step': STEP['down'],
              'pct': int(d.get('progress') or 0), 'indeterminate': False, 'rate': float(d.get('rate') or 0),
-             'eta_s': float(d.get('eta_s') or 0), 'tint': BLUE, 'id': d.get('id', '')}, held=bool(d.get('paused')))
+             'eta_s': float(d.get('eta_s') or 0), 'tint': BLUE, 'id': d.get('id', ''),
+             **{k: d[k] for k in ('peer', 'peer_line', 'up_rate', 'peers', 'peers_total', 'seeders', 'seeders_total', 'added', 'got', 'sent', 'total') if k in d}},
+            held=bool(d.get('paused')))
         if d.get('finding'):      # ISSUE-742: "Finding peers · version 2 of 5" instead of a percentage that cannot exist yet
             jobs[-1].update(line=d.get('line', ''), speed=d.get('speed', ''), indeterminate=True)
     needs = list(inp.get('needs') or ())

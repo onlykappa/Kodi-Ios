@@ -349,7 +349,14 @@ def for_library(path=None, clock=time.time):
     if data.get('stage') != 'finding':
         return []
     title, line, speed = line_of(data)
-    return [{'id': data.get('id', ''), 'title': title, 'progress': 0, 'paused': False, 'sent': 0, 'total': 0, 'rate': 0, 'eta_s': 0, 'line': line, 'speed': speed, 'finding': True}]
+    row = {'id': data.get('id', ''), 'title': title, 'progress': 0, 'paused': False, 'sent': 0, 'total': 0, 'rate': 0, 'eta_s': 0, 'line': line, 'speed': speed, 'finding': True}
+    try:
+        import peer_view
+        if peer_view.windows():
+            row['peer_line'] = peer_view.finding_line(data)      # Windows board: 'Finding peers · version 2 of 5 · 6 found so far'
+    except Exception:
+        pass
+    return [row]
 
 
 def start_one(values, deps=None):

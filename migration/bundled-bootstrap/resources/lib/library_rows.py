@@ -418,6 +418,12 @@ def details(row, view):
         sheet['steps'] = [('Fetching on AllDebrid' if fetching else 'Found on AllDebrid', DOWN if fetching else 'FF30D158'),
                           ('Copying to Drive' + ('' if fetching else ' \u00b7 %d%%' % pct), 'FF3A3A3C' if fetching else DOWN),
                           ('Ready for Kodi and AirPlay', 'FF3A3A3C')]
+    if live and live.get('kind') == 'down' and live.get('peer'):
+        import peer_view
+        if peer_view.windows():      # Windows P2P board (owner approved 2026-12-19): the sheet of a download from peers
+            sheet.update(peer=peer_view.tiles(live, row.get('size')), peer_hint=peer_view.HINT, steps=peer_view.steps(live),
+                         status='Downloading from peers', sentence='',
+                         actions=[a if a[1] != 'cancel' else ('Cancel download', 'cancel') for a in sheet['actions']])
     sheet['live'] = live
     sheet['need'] = ((model or {}).get('needs') or [{}])[0]
     sheet['facts'] = sheet['facts'][:FACTS]

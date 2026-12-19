@@ -309,6 +309,11 @@ def downloads(get=None):
               'sent':done,'total':size,'rate':0 if paused else rate,'eta_s':(size-done)/rate if rate>0 and not paused else 0,
               'line':'%d%%  ·  %s of %s'%(progress,size_text(done),size_text(size)),
               'speed':'Paused' if paused else ('%.1f MB/s  ·  %s'%(rate/1024**2,eta_text((size-done)/rate)) if rate>0 else 'Waiting for peers')})
+  try:      # Windows P2P page (owner approved 2026-12-19): up speed, peers and seeds from the same engine row, and the row's own line
+   import peer_view
+   out[-1].update(peer_view.fields(t))
+   if peer_view.windows():out[-1]['peer_line']=peer_view.row_line(out[-1])
+  except Exception as error:_quiet('notices:peer_view',error)
  return out
 
 def uploads(profile):

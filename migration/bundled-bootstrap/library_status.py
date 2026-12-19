@@ -107,6 +107,7 @@ def slim_rows(slots):
   speed,left=library_rows.speed_left(j) if j else ('','')
   step=j.get('step') or j.get('line') or j.get('fallback') or ''
   status=' \u00b7 '.join(x for x in map(part,(step,speed,left)) if x) if moving else part(j.get('line') or step)
+  if j.get('peer_line'):status=j['peer_line']      # Windows P2P board: down, up, peers and time left (peer_view.row_line)
   pct=0 if j.get('indeterminate') else float(j.get('pct') or 0)
   tint=(str(j.get('tint') if j.get('state')=='slowed' else j.get('tint_now','')) or
         ('FF0A84FF' if k.startswith('down.') else 'FFBF5AF2')) if j else ''
@@ -185,8 +186,14 @@ def run(args=()):
     label,action=s['actions'][n] if n<len(s['actions']) else ('','')
     self.setProperty('action%d.label'%(n+1),label)
     # "Keep as it is" stays red (it gives up on preparing); the others are ordinary buttons.
-    if n:self.setProperty('action%d.colour'%(n+1),'FFFF453A' if action in ('keep','') else 'FFFFFFFF')
-   if s.get('card'):self.speed(s)
+    if n:self.setProperty('action%d.colour'%(n+1),'FFFF453A' if action in ('keep','') or (s.get('peer') and action=='cancel') else 'FFFFFFFF')
+   # Windows P2P board (owner approved 2026-12-19): eight tiles and the VPN hint for a download from peers; empty otherwise
+   peer=s.get('peer') or []
+   self.setProperty('peer','true' if peer else '');self.setProperty('peer.hint',s.get('peer_hint','') if peer else '')
+   for n in range(8):
+    label,value=peer[n] if n<len(peer) else ('','')
+    self.setProperty('peer%d.label'%n,label);self.setProperty('peer%d.value'%n,value)
+   if s.get('card') and not peer:self.speed(s)
   def speed(self,s):
    import transfer_history
    history=transfer_history.load(profile)

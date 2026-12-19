@@ -43,7 +43,16 @@ def column():
     tiles += u.text(p, X0, 130, INNER, 36, P('card.left'), 'wd_body', p.GREY, 'right')
     hint = u.text(p, X0, 130, INNER - 400, 36, P('card.wait'), 'wd_body', 'FF4FA8FF').replace('<scroll>false</scroll>', '<scroll>false</scroll><visible>%s</visible>' % u.neg(u.has('card.graph')), 1)
     item = lambda h, inner, cond: '<control type="group"><width>%d</width><height>%d</height><visible>%s</visible>%s</control>' % (W, h, cond, inner)
-    out += item(190, tiles + hint, u.has('card'))
+    out += item(190, tiles + hint, u.has('card') + ' + ' + u.neg(u.has('peer')))
+    # Owner approved 2026-12-19 (40 Design/windows-p2p-board/p2p-downloads.png, the sheet): a download from peers has eight tiles in two rows and the VPN hint
+    peer = ''
+    for n in range(8):
+        peer += tile(X0 + (n % 4) * (tw + gap), tw, P('peer%d.label' % n), P('peer%d.value' % n)).replace('<top>0</top>', '<top>%d</top>' % (n // 4 * (120 + gap)), 1).replace(
+            '<top>12</top>', '<top>%d</top>' % (12 + n // 4 * (120 + gap)), 1).replace('<top>52</top>', '<top>%d</top>' % (52 + n // 4 * (120 + gap)), 1)
+    hy = 2 * 120 + gap + 16
+    peer += p.image(X0, hy, INNER, 64, p.MEDIA + 'row_only.png', '33FF9F0A', border=43)
+    peer += u.text(p, X0 + 24, hy, INNER - 48, 64, P('peer.hint'), 'wd_caption', 'FFFF9F0A')
+    out += item(hy + 64 + 24, peer, u.has('peer'))
     for rows in (4, 5):
         facts = p.image(X0, 0, INNER, rows * FACT_H, p.MEDIA + 'row_only.png', u.SURF2, border=43)
         for n in range(rows):
