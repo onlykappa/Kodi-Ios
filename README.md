@@ -40,7 +40,7 @@ Free. No account needed for Live TV and Sports. Bring your own accounts for the 
 | **Downloading** | Save titles to your own Google Drive, or to the phone's Files. Library shows what is ready and what is working. | Needs **AllDebrid or TorBox** |
 | **Live TV** | Free channels from Pluto, Plex, Samsung, Roku, Tubi and more in one list. If one source fails, the app tries the next. | **No account** |
 | **Sports** | Live and upcoming games from ESPN, a page per game with its sources, reminders and league filters. | **No account** |
-| **AirPlay** | Send the player to your TV. | iPhone and Windows |
+| **AirPlay** | Send the player to your TV. | iPhone (Windows: on hold) |
 
 **P2P streaming and downloading are in development.** Until then, streaming and downloading need AllDebrid or TorBox.
 
