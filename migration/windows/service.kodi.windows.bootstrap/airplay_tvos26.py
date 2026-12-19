@@ -22,6 +22,30 @@ PRESSED = [None]   # when Play on TV was pressed, on this process's clock (set f
 LENGTH = [None]   # the film's length in seconds, from Kodi's own player (PC #139: the TV event carries no length and no position)
 
 
+
+TV_STATE = ('readyToPlay', 'playbackLikelyToKeepUp', 'playbackBufferEmpty', 'playbackBufferFull', 'rate', 'position', 'duration', 'loadedTimeRanges')
+
+
+def tv_state(fields):
+    """The TV's playback state from an event's params, as text: true/false and numbers only (loadedTimeRanges as start+length pairs). '' when none is there."""
+    out = []
+    for key in TV_STATE:
+        if key not in fields:
+            continue
+        value = fields[key]
+        if isinstance(value, bool):
+            out.append('%s=%s' % (key, 'yes' if value else 'no'))
+        elif isinstance(value, (int, float)):
+            out.append('%s=%.1f' % (key, value))
+        elif isinstance(value, (list, tuple)):
+            spans = []
+            for span in value[:4]:
+                if isinstance(span, dict):
+                    numbers = [span.get(k) for k in sorted(span) if isinstance(span.get(k), (int, float)) and not isinstance(span.get(k), bool)]
+                    spans.append('+'.join('%.1f' % n for n in numbers))
+            out.append('%s=[%s]' % (key, ' '.join(spans)))
+    return ', '.join(out)
+
 def reset():
     ACTIVE.update(protocol=None, state=None, events=0, command_error=None, position=None, duration=None, at=None, unhandled_url=False, item=None, url=None, tv_error=None, seek_route=None, seek_failed=0, scrub_dead=False, params_logged=False)
 
@@ -146,6 +170,13 @@ def apply(say=lambda text: None):
                 if isinstance(fields, dict) and not ACTIVE.get('params_logged') and 'readyToPlay' in fields:
                     ACTIVE['params_logged'] = True      # what a playing event carries: names, and numbers only (no links, no ids)
                     say('event fields: ' + ', '.join('%s=%s' % (k, fields[k]) if isinstance(fields[k], (int, float)) and not isinstance(fields[k], bool) else str(k) for k in sorted(fields, key=str)[:30]))
+                if isinstance(fields, dict):
+                    # PC 2026-12-18: the TV said 'playing', the owner saw no picture, and the log had the field names only. Each change of the TV's own buffer state
+                    # (numbers and true/false only, never links or ids) is logged now, so a send shows whether it stalls on data or never decodes.
+                    seen = tv_state(fields)
+                    if seen and seen != ACTIVE.get('tv_state') and ACTIVE.get('tv_states', 0) < 60:
+                        ACTIVE['tv_state'], ACTIVE['tv_states'] = seen, ACTIVE.get('tv_states', 0) + 1
+                        say('tv state: ' + seen)
                 if isinstance(plist, dict) and plist.get('name') == 'timeJumped' and position is not None:
                     JUMPS.append((time.monotonic(), position))      # the TV's own proof that a seek landed (seek waits for it)
                     del JUMPS[:-20]

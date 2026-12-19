@@ -314,7 +314,10 @@ def settle(xbmc, xbmcgui, root, profile, monitor, screen, first_run=False, ready
         def prewarm_maker(source):
             import playontv_ui
             return playontv_ui._converter(source, source, time.monotonic(), background=True)
-        threading.Thread(target=airplay_prewarm.run, args=(xbmc, None, monitor, log, prewarm_maker), name='kodi-windows-airplay-prewarm', daemon=True).start()   # a streamed video the TV cannot play as it is is made TV-friendly in the background, so Play on TV is near instant
+        def live_remux_on():
+            import airplay_stream
+            return airplay_stream.enabled(xbmcvfs.translatePath('special://profile/addon_data/service.kodi.windows.bootstrap/'))
+        threading.Thread(target=airplay_prewarm.run, args=(xbmc, None, monitor, log, prewarm_maker), kwargs={'skip': live_remux_on}, name='kodi-windows-airplay-prewarm', daemon=True).start()   # a streamed video the TV cannot play as it is is made TV-friendly in the background, so Play on TV is near instant
         import airplay_client
 
         def warm_airplay():

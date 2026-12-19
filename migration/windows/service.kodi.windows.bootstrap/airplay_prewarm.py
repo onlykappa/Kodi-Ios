@@ -225,8 +225,10 @@ class Run(object):
         return True
 
 
-def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic):
-    """The service thread: watches what plays and starts one background run per steady streamed video. `make_converter(source, folder)` builds the Converter. Never raises."""
+def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic, skip=lambda: False):
+    """The service thread: watches what plays and starts one background run per steady streamed video. `make_converter(source, folder)` builds the Converter. Never raises.
+    `skip()` true: no run starts (the live remux, airplay_stream, is on). PC 2026-12-18: the whole-file run began 12 s into the video, before the tap; a running one makes
+    the tap adopt it (whole file, 4+ min for 1.5 GB), and it would share the debrid link's two connections with the live remux."""
     sweep()
     current = {'source': None, 'since': None, 'run': None, 'tried': set(), 'stopped': None}
     while not monitor.waitForAbort(1.0):
@@ -258,6 +260,14 @@ def run(xbmc, xbmcvfs, monitor, log, make_converter, clock=time.monotonic):
             except Exception:   # noqa: BLE001
                 own = False
             if current['run'] is not None or source in current['tried'] or now - current['since'] < STEADY:
+                continue
+            try:
+                live = bool(skip())
+            except Exception:   # noqa: BLE001
+                live = False
+            if live:
+                current['tried'].add(source)
+                log('prewarm: not started, the live remux is on (the TV starts from the first segments)')
                 continue
             if not eligible(source, own):
                 current['tried'].add(source)

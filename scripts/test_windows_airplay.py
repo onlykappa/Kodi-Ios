@@ -838,6 +838,56 @@ class StreamedCast(unittest.TestCase):
         finally:
             c.stop()
 
+    def test_no_background_whole_file_run_while_the_live_remux_is_on(self):
+        """PC 2026-12-18: the whole-file run began 12 s into the video, before the tap, and the tap adopted it (4+ min for 1.5 GB)."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import airplay_prewarm as pw
+
+        class Player:
+            def isPlayingVideo(self):
+                return True
+
+            def getPlayingFile(self):
+                return 'https://example.invalid/video.mkv'
+
+        class Xbmc:
+            def Player(self):
+                return Player()
+
+            def getInfoLabel(self, name):
+                return ''
+
+        class Monitor:
+            n = 0
+
+            def waitForAbort(self, seconds):
+                self.n += 1
+                return self.n > 30
+
+        made, said, ticks = [], [], iter(range(1000))
+        pw.run(Xbmc(), None, Monitor(), said.append, lambda source: made.append(source), clock=lambda: next(ticks), skip=lambda: True)
+        self.assertEqual(made, [])
+        self.assertEqual(said, ['prewarm: not started, the live remux is on (the TV starts from the first segments)'])
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/service.py').read_text(encoding='utf-8')
+        self.assertIn("kwargs={'skip': live_remux_on}", text)
+
+    def test_the_tvs_buffer_state_is_logged_with_numbers_and_yes_no_only(self):
+        """PC 2026-12-18: 'playing' with no picture, and the log had the field names only."""
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/airplay_tvos26.py').read_text(encoding='utf-8')
+        scope = {}
+        exec(text[text.index('TV_STATE = '):text.index("    return ', '.join(out)") + len("    return ', '.join(out)")], scope)
+        said = scope['tv_state']({'readyToPlay': True, 'playbackLikelyToKeepUp': False, 'playbackBufferEmpty': True, 'rate': 1.0, 'position': 12.25,
+                                  'loadedTimeRanges': [{'start': 0.0, 'duration': 8.5}], 'item': {'url': 'http://secret/x'}, 'uuid': 'ABC'})
+        self.assertEqual(said, 'readyToPlay=yes, playbackLikelyToKeepUp=no, playbackBufferEmpty=yes, rate=1.0, position=12.2, loadedTimeRanges=[8.5+0.0]')
+        self.assertNotIn('secret', said)
+        self.assertEqual(scope['tv_state']({'item': 'x'}), '')
+        self.assertIn("say('tv state: ' + seen)", text)
+
+    def test_the_file_server_logs_how_much_each_request_got(self):
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/airplay_spike.py').read_text(encoding='utf-8')
+        self.assertIn("self.note('done %d MB of %d MB in %.1f s, %s'", text)
+        self.assertIn("why = 'TV closed it (%s)' % type(error).__name__", text)
+
     def test_an_apple_tv_is_asked_for_its_pin_before_the_video_is_prepared(self):
         """PC 2026-12-18: the scan's model is pyatv's name ('DeviceModel.AppleTV4KGen3'); the old check wanted 'AppleTV...' and the PIN came after 4.4 min of preparing."""
         text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf-8')

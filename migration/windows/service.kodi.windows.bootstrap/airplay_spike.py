@@ -61,7 +61,7 @@ def serve_file(path):
 
         def note(self, what):
             # Does the TV reach this PC at all? (PC #134: the TV spins after POST /play): the first 12 requests are logged, without the address.
-            if self.count[0] < 12:
+            if self.count[0] < 60:
                 self.count[0] += 1
                 try:
                     import xbmc
@@ -88,6 +88,7 @@ def serve_file(path):
             if span:
                 self.send_header('Content-Range', 'bytes %d-%d/%d' % (start, end, size))
             self.end_headers()
+            began, sent, why = time.monotonic(), 0, 'whole'
             try:
                 with open(path, 'rb') as handle:
                     handle.seek(start)
@@ -95,11 +96,15 @@ def serve_file(path):
                     while left > 0:
                         chunk = handle.read(min(65536, left))
                         if not chunk:
+                            why = 'file ended'
                             break
                         self.wfile.write(chunk)
+                        sent += len(chunk)
                         left -= len(chunk)
-            except OSError:
-                pass
+            except OSError as error:
+                why = 'TV closed it (%s)' % type(error).__name__
+            # PC 2026-12-18: the TV said 'playing' and showed nothing; the log had only the start of each request. How much each one got, and how it ended:
+            self.note('done %d MB of %d MB in %.1f s, %s' % (sent // (1024 * 1024), (end - start + 1) // (1024 * 1024), time.monotonic() - began, why))
 
     server = ThreadingHTTPServer(('0.0.0.0', 0), Handler)
     threading.Thread(target=server.serve_forever, name='kodi-windows-airplay-file', daemon=True).start()
