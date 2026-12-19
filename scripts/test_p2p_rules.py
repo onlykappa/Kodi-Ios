@@ -190,3 +190,25 @@ class Chain(unittest.TestCase):
   got,_=p2p.stream_best([bad,good],REQ,pb,self.home,lambda:None,health=hl,clock=clk);self.assertEqual(got['torrent_hash'][-1],'2');self.assertEqual(hl.state(p2p.key(bad)),'unknown')
 
 if __name__=='__main__':unittest.main()
+
+class EpisodeStreamNotAPack(unittest.TestCase):
+ """PC 2026-12-19: 3 of 4 versions of an episode were season packs and Elementum opened its raw Files list; a pack is never tried for a one-episode stream (Windows only)."""
+ EP=dict(REQ,media_type='episode',season=2,episode=1)
+ def rows(self):
+  return [cand(1,name='Show.S02.720p.WEB',size=9e9),cand(2,name='Show S02E01 720p',size=1e9),cand(3,name='Show Season 2 Complete',size=30e9)]
+ def test_packs_are_never_tried_on_the_pc(self):
+  clk,player,pb=setup([cand(2)['torrent_hash']]);out=[]
+  with patch.object(p2p.os,'name','nt'):
+   got,kind=p2p.stream_best(self.rows(),self.EP,pb,Home(),lambda:None,clock=clk,note=out.append)
+  self.assertEqual(got['torrent_hash'],cand(2)['torrent_hash'])
+  self.assertTrue(all(cand(1)['torrent_hash'] not in u and cand(3)['torrent_hash'] not in u for u in player.calls),player.calls)
+  self.assertTrue(any('2 of 3 versions left out' in n for n in out),out)
+ def test_only_packs_found_is_empty(self):
+  clk,player,pb=setup([]);rows=[r for r in self.rows() if 'E01' not in r['name']]
+  with patch.object(p2p.os,'name','nt'),self.assertRaises(c.Outcome) as caught:p2p.stream_best(rows,self.EP,pb,Home(),lambda:None,clock=clk)
+  self.assertEqual(caught.exception.kind,c.EMPTY);self.assertEqual(player.calls,[])
+ def test_not_on_the_phone(self):
+  clk,player,pb=setup([cand(1)['torrent_hash']])
+  with patch.object(p2p.os,'name','posix'):
+   got,kind=p2p.stream_best(self.rows(),self.EP,pb,Home(),lambda:None,clock=clk)
+  self.assertEqual(got['torrent_hash'],cand(1)['torrent_hash'])

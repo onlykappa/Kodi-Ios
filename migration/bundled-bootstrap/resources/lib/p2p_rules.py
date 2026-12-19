@@ -4,6 +4,7 @@ rank() orders verified torrent candidates for direct streaming (seeders first, a
 for); stream_best() tries them one at a time, each with a bounded wait and a visible "Waiting for peers" state, records each swarm in the shared
 source health so a dead one is not retried until its cooldown ends, stops on cancel, and gives a typed outcome when nothing starts.
 """
+import os
 import re
 import threading
 import time
@@ -236,6 +237,10 @@ def status_text(elapsed, wait):
 def stream_best(candidates, request, playback, home, gate, health=None, force=False, cancel=None, wanted_quality='', clock=time.monotonic, show=None, started=None, dropped=None, note=None, card=None, engine_ok=None, scan=None):
     """-> (candidate, 'playing'). Raises Outcome: empty (nothing viable), canceled, refused (prompt declined), timeout/offline (every try failed)."""
     import flow_trace as trace
+    if os.name == 'nt' and str((request or {}).get('media_type') or '') == 'episode':
+        # PC 2026-12-19: 3 of 4 versions of an episode were season packs; Elementum opened its raw "Files:" list for them and the loop counted that as waiting until time ran out.
+        import peer_download
+        candidates, _limit = peer_download.for_one_episode(list(candidates or ()), log=lambda text: note and note(text))
     ranked = rank(candidates, wanted_quality, health)[:MAX_TRIES]
     trace.mark('p2p', 'ranked', tries=len(ranked), of=len(candidates), wanted=wanted_quality or '-')
     if not ranked:
