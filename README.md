@@ -99,8 +99,8 @@ Free. No account needed for Live TV and Sports. Bring your own accounts for the 
 
 | Device | Requirement | Tested on | Cost |
 | --- | --- | --- | --- |
-| **iPhone** | iOS 15.4 or later | iOS 15.4, and iPhone 16 Pro on iOS 27.0.1 | Free |
-| **Windows** | Windows 10/11, x64 | A real PC (test builds) | Free |
+| **iPhone** | iOS 15.4 or later | iOS 15.4 (Iphone 7), and iOS 27.0.1 (Iphone 16 Pro) | Free |
+| **Windows** | Windows 10/11, x64 | A real PC | Free |
 
 **iPhone**
 
