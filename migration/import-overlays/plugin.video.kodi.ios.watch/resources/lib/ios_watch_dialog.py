@@ -293,6 +293,12 @@ def windows_download(player,info,log):
   values={'type':'episode' if tv and season and episode else 'movie','title':str((info.get('tvshowtitle') if tv else info.get('title')) or ''),
           'year':str(info.get('year') or '') if not (tv and season and episode) else '','tmdb':str(getattr(player,'tmdb_id','') or ''),
           'season':season if tv else '','episode':episode if tv else ''}
+  try:      # PC 2026-12-19 (AllDebrid off, owner's P2P test): with nothing signed in this button only said "Sign in to AllDebrid or TorBox"; download.py's
+   import peer_download      # peer route (ISSUE-742) was never reached from here. Nothing signed in: download from peers, as download.py does.
+   if peer_download.wanted():
+    log('windows download: nothing signed in, from peers')
+    if peer_download.start_one(values):return None
+  except Exception as error:_quiet('ios_watch_dialog:peer_download',error)
   log('windows download: own route for a %s'%values['type'])
   if own_download.start_one(values):
    try:
