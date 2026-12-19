@@ -215,10 +215,13 @@ def seen(ident):
 SEEN_ON_LOAD = ''.join('<onload condition="!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd)">SetProperty(Portrait.Seen.%s,1,home)</onload>' % k
                        for k in ('movies', 'tv'))
 ONCE = '!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(videoosd) + String.IsEmpty(Window(Home).Property(Portrait.Warmed))'   # once per start, never after a stream
+# Portrait.Warm is set once per start and stays: the Movies and TV columns are processed (drawn transparent, disabled) the whole time Home is shown, as Home's own column is, so
+# their rows and pictures are loaded and kept before a tab is opened and switching tabs only shows what is already drawn (owner 2026-12-18: "not instant like home, why cant we
+# apply the same logic"). It used to be cleared after WARM_TIME (6 s): Kodi then stopped processing the columns and let their pictures go, so the first tab open loaded them again.
+# Home itself is not processed while a video plays, and tab_rows clears the tabs' Seen marks then, so the rows reload nothing behind a video.
 SEEN_ON_LOAD += ('<onload condition="%s">SetProperty(Portrait.Warm,1,home)</onload>' % ONCE +
-                 '<onload condition="%s">AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),00:06,silent)</onload>' % ONCE +   # = WARM_TIME
                  '<onload condition="%s">SetProperty(Portrait.Warmed,1,home)</onload>' % ONCE)
-WARM_TIME = '00:06'        # (SEEN_ON_LOAD above uses the same literal) how long Home keeps the Movies and TV columns processed (drawn transparent) after it loads, so their rows fetch before a tab is opened
+WARM_TIME = None           # no longer cleared (see above)
 
 
 def warm(key):
@@ -246,7 +249,8 @@ def wanted(key):
     if key not in ('movies', 'tv'):
         return ''
     return (' | [String.IsEqual(Window(Home).Property(Portrait.Tab),%s) + !String.IsEmpty(Window(Home).Property(Portrait.Seen.%s))'
-            ' + String.IsEmpty(Window(Home).Property(Portrait.Rows.%s))] | !String.IsEmpty(Window(Home).Property(Portrait.Warm))' % (key, key, key))
+            ' + String.IsEmpty(Window(Home).Property(Portrait.Rows.%s))]'
+            ' | [!String.IsEmpty(Window(Home).Property(Portrait.Warm)) + !String.IsEqual(Window(Home).Property(Portrait.Tab),%s)]' % (key, key, key, key))   # warm only while the tab is not the one shown: an empty row on the shown tab would hold its 470 px
 
 
 def open_rows(key):

@@ -68,7 +68,12 @@ class DesktopHome(unittest.TestCase):
         self.assertIn('SetProperty(Portrait.Warmed,1,home)', x)
         home = next(n for n in root.iter('control') if n.get('id') == '9000')
         self.assertNotIn('Portrait.Warm', home.findtext('visible'))
-        self.assertIn('AlarmClock(KodiWarm,ClearProperty(Portrait.Warm,home),%s,silent)' % ui.WARM_TIME, x)
+        self.assertNotIn('ClearProperty(Portrait.Warm', x)   # owner 2026-12-18 "not instant like home": the columns stay processed the whole time, as Home's does
+        for ident, tab in (('15003', 'movies'), ('25003', 'tv')):   # a row warms only while its tab is not the shown one (an empty row there would hold its 470 px)
+            row = next(n for n in root.iter('control') if n.get('id') == ident)
+            group = next(g for g in root.iter('control') if row in list(g))
+            text = ' '.join(filter(None, [row.findtext('visible'), group.findtext('visible')]))
+            self.assertIn('[!String.IsEmpty(Window(Home).Property(Portrait.Warm)) + !String.IsEqual(Window(Home).Property(Portrait.Tab),%s)]' % tab, text)
 
     def test_movies_and_tv_rows_stay_processed_while_their_tab_is_open(self):
         """Owner 2026-12-17: Movies and TV opened with no rows until Library and back. A row hidden for having no items is not processed, so the source
