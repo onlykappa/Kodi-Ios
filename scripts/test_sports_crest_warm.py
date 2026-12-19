@@ -25,7 +25,9 @@ class Warm(unittest.TestCase):
         self.assertEqual(sorted(saved),sorted(set(urls)));self.assertEqual(self.calls,[])
         self.assertEqual(logos.saved_crests(tempfile.mkdtemp(),urls),{})
         root=ROOT/'migration/bundled-bootstrap'
-        self.assertIn('sports_logos.saved_crests(',(root/'sports.py').read_text(encoding='utf-8'))
+        hub=(root/'sports.py').read_text(encoding='utf-8')
+        self.assertEqual(hub.count('sports_logos.saved_crests('),2)      # the first frame before the page opens (draw_first) and the first fetch
+        self.assertIn('next_props(games, now, sm.device_offset(now), logos)',hub)
         self.assertIn('sports_logos.saved_crests(',(root/'sports_upcoming.py').read_text(encoding='utf-8'))
 
     def test_fetches_league_logos_and_every_crest_once(self):

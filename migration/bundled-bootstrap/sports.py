@@ -234,7 +234,17 @@ def draw_first(page, provider_module, laps=None):
             lap('edit state')
             games = provider.upcoming_games()
             lap('upcoming')
-            props.update(next_props(games, now, sm.device_offset(now)))
+            logos = {}
+            try:      # the crests already saved on the device: the first frame shows them, never the teams' letters first (PC 2026-12-19)
+                import sports_logos
+                import sports_rows
+                import xbmcvfs
+                logos = sports_logos.saved_crests(xbmcvfs.translatePath('special://profile/'), sports_rows.crest_urls(up_next(games, now, sm.device_offset(now))))
+            except Exception:   # noqa: BLE001
+                logos = {}
+            lap('saved crests')
+            props.update(next_props(games, now, sm.device_offset(now), logos))
+            page.logos = logos
             if props.get('edit.summary'):
                 props['sub'] = '%s \u00b7 %s' % (props['edit.summary'], props.get('sub', ''))
             lap('next game')
