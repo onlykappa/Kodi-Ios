@@ -698,6 +698,11 @@ def run():
     root = Path(xbmcvfs.translatePath('special://xbmc/'))
     profile = Path(xbmcvfs.translatePath('special://profile/'))
     monitor = xbmc.Monitor()
+    try:   # first of all: Home's heroes and rows drawn from their saved copies while Kodi still starts one Python plugin per list (owner 2026-12-18: "needs to be instant")
+        import tab_preview
+        tab_preview.publish(xbmcgui.Window(10000), os.path.join(str(root), 'addons', SKIN, '1080i'), str(profile), lambda text: xbmc.log(text, xbmc.LOGINFO))
+    except Exception as error:
+        xbmc.log('Kodi Windows tab previews: unavailable: ' + type(error).__name__, xbmc.LOGWARNING)
     try:   # before Elementum starts its daemon (about 10 s later): a daemon a crashed Kodi left behind holds its port and makes the new one restart in a loop
         import elementum_stale
         elementum_stale.clear(profile, lambda text: xbmc.log(text, xbmc.LOGINFO))

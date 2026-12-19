@@ -1128,6 +1128,33 @@ class LibraryAndSearchHubs(unittest.TestCase):
         self.assertIn('Container(5002).NumItems,0', strip)                       # drawn only while the real row is empty
         self.assertNotIn('<control type="list"', strip)                          # pictures only: no focus, no click
         ET.fromstring('<g>%s</g>' % strip)
+        # Owner 2026-12-18 "needs to be instant": the service's copy of what the row will show comes first, the shipped poster is the picture's fallback
+        self.assertIn('$INFO[Window(Home).Property(Portrait.Preview.5002.0.poster)]', strip)
+        self.assertIn('fallback="image://p1/"', strip)
+        self.assertEqual(strip.count('<control type="image"'), home.PREVIEW_POSTERS)
+        cached = {'movies': {'rows': [('Popular', 'videos', '$VAR[Portrait_Cache_Row_movies_3]', 'poster')]}}
+        self.assertEqual(home.row_previews(cached, '', {}), {('movies', 0): []})   # a saved-copy row gets a strip with no shipped copy
+
+    def test_heroes_and_first_rows_draw_the_services_copy_while_their_list_is_empty(self):
+        """Owner 2026-12-18: 'still took about 3 seconds, it needs to be instant just like home'. Movies' and TV's heroes came 4-5 s after Home on a cold start."""
+        home = importlib.util.module_from_spec(importlib.util.spec_from_file_location('wh2', str(Path(__file__).resolve().parents[1] / 'migration/windows/ui/home.py')))
+        home.__spec__.loader.exec_module(home)
+        variables = ''.join('<variable name="Portrait_Cache_Row_%s_%d"><value>plugin://plugin.video.kodi.ios.watch/?action=cached&amp;key=r%s%d</value></variable>' % (k, n, k, n)
+                            for k in ('home', 'movies', 'tv') for n in range(1, 4))
+        hubs = {k: {'hero': ('videos', '$VAR[Portrait_Cache_Hero_%s]' % k),
+                    'rows': [('Row %d' % n, 'videos', '$VAR[Portrait_Cache_Row_%s_%d]' % (k, n), 'poster') for n in range(1, 4)]} for k in ('home', 'movies', 'tv')}
+        x = home.home_xml(False, hubs, home.row_previews(hubs, variables, {}))
+        root = ET.fromstring(x)
+        for base in (4000, 14000, 24000):
+            self.assertIn('$INFO[Window(Home).Property(Portrait.Preview.%d.fanart)]' % base, x)
+            for part in ('label', 'sub', 'plot'):
+                self.assertIn('$INFO[Window(Home).Property(Portrait.Preview.%d.%s)]' % (base, part), x)
+            empty = [n for n in root.iter('control') if n.findtext('label') == 'Find something to watch' and 'Container(%d)' % base in (n.findtext('visible') or '')][0]
+            self.assertIn('String.IsEmpty(Window(Home).Property(Portrait.Preview.%d.label))' % base, empty.findtext('visible'))   # never over a preview
+        for ident in (5001, 5002, 15001, 15002, 25001, 25002):   # the first two poster rows of each hub
+            group = [g for g in root.iter('control') if g.get('type') == 'group' and any(c.get('id') == str(ident) for c in g)][0]
+            self.assertIn('[Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(Window(Home).Property(Portrait.Preview.%d.0.poster))]' % (ident, ident), group.findtext('visible'))
+        self.assertNotIn('Portrait.Preview.15003.', x)   # PREVIEW_ROWS: only what shows without scrolling
 
     def test_pages_drop_the_bell_and_keep_ids(self):
         for build, ids in ((hubs.library_xml, ('5000', '9206', '9200')), (hubs.search_xml, ('5100', '5101', '5200', '9206', '9200'))):

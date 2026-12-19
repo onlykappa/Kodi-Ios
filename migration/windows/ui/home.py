@@ -296,7 +296,7 @@ def row_previews(hubs, variables, seeds):
                 items = seeds.get(path) or seeds.get(path.replace('&hide_unaired=true', '')) or seeds.get(PAGED.sub('', path))
                 posters = [(i.get('label', ''), (i.get('art') or {}).get('poster', '')) for i in (items or [])]
                 posters = [(clean(t), u) for t, u in posters if u][:PREVIEW_POSTERS]
-                if posters:
+                if posters or 'Portrait_Cache_Row_' in source:   # a saved-copy row: the service publishes its pictures (tab_preview.py) even with no shipped copy
                     out[(key, number)] = posters
                     shown += 1
     return out
@@ -320,15 +320,35 @@ def load_seeds(skin):
     return {}
 
 
+PREVIEW = 'Window(Home).Property(Portrait.Preview.%d.%s)'   # set by the service from the lists' saved copies as it starts (tab_preview.py)
+
+
+def escape(text):
+    return (text or '').replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;').replace('"', '&quot;')
+
+
 def preview_strip(ident, posters):
-    """The row's pictures and names, drawn while the real row (list `ident`) has nothing in it."""
-    empty = '<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident
+    """The row's pictures and names, drawn while the real row (list `ident`) has nothing in it: the service's copy of what the row will show (PREVIEW, the same
+    picture addresses, so cached copies draw at once), else the shipped copy's posters (`posters`, a picture's fallback) on a profile the service has not read yet."""
+    empty = 'Integer.IsEqual(Container(%d).NumItems,0)' % ident
     xml = ''
-    for index, (title, url) in enumerate(posters):
+    for index in range(PREVIEW_POSTERS):
+        title, url = posters[index] if index < len(posters) else ('', '')
         x = 72 + 256 * index
-        xml += p.image(x, ROW_GAP, 232, 348, url, extra=empty, aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
-        xml += p.label(x, ROW_GAP + 359, 232, 34, title, 'wd_caption', p.WHITE, 'left', empty)
+        poster, name = PREVIEW % (ident, '%d.poster' % index), PREVIEW % (ident, '%d.label' % index)
+        picture = p.image(x, ROW_GAP, 232, 348, '$INFO[%s]' % poster, extra='<visible>%s</visible>' % empty, aspect='>scale', diffuse=p.MEDIA + 'poster_mask.png', background=True)
+        if url:
+            picture = picture.replace('<texture background="true"', '<texture background="true" fallback="%s"' % escape(url), 1)
+        xml += picture
+        xml += p.label(x, ROW_GAP + 359, 232, 34, '$INFO[%s]' % name, 'wd_caption', p.WHITE, 'left', '<visible>%s + !String.IsEmpty(%s)</visible>' % (empty, name))
+        if title:
+            xml += p.label(x, ROW_GAP + 359, 232, 34, escape(title), 'wd_caption', p.WHITE, 'left', '<visible>%s + String.IsEmpty(%s)</visible>' % (empty, name))
     return xml
+
+
+def previewing(ident):
+    """A row with a preview strip stays in the column while the strip is drawn (its list is still empty and the service has its copy)."""
+    return ' | [Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(%s)]' % (ident, PREVIEW % (ident, '0.poster'))
 
 
 def home_xml(fixture=False, hubs=None, previews=None):
@@ -342,8 +362,13 @@ def home_xml(fixture=False, hubs=None, previews=None):
             source = preview + 'hero'
         info = 'Container(%d).ListItem' % base
         ready = '<visible>Integer.IsGreater(Container(%d).NumItems,0)</visible>' % base
-        empty = '<visible>Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(Window(Home).Property(KodiWindows.Settled))</visible>' % base   # not while the rows are still on their way (PC build 95: the message flashed 2-3 s on every launch)
-        art = p.image(0, 0, 1920, 440, '$INFO[%s.Art(fanart)]' % info, aspect='>scale', background=True)
+        empty = ('<visible>Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(Window(Home).Property(KodiWindows.Settled)) + String.IsEmpty(%s)</visible>'
+                 % (base, PREVIEW % (base, 'label')))   # not while the rows are still on their way (PC build 95: the message flashed 2-3 s on every launch)
+        # While the list has no items (a cold start: Kodi starts one Python plugin per list, Movies' and TV's heroes came 4-5 s after Home) the service's copy of its first item is drawn
+        # (tab_preview.py): the same picture and words, so nothing changes when the list arrives. Pictures and text only: Play and Info wait for the real list.
+        waiting = 'Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(%s)' % (base, PREVIEW % (base, 'label'))
+        art = p.image(0, 0, 1920, 440, '$INFO[%s]' % (PREVIEW % (base, 'fanart')), aspect='>scale', background=True, extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % base)
+        art += p.image(0, 0, 1920, 440, '$INFO[%s.Art(fanart)]' % info, aspect='>scale', background=True)
         art += p.image(0, 0, 1920, 440, p.MEDIA + 'white.png', '45000000')
         art += p.image(0, 0, 1250, 440, 'special://skin/extras/windows/hero_left.png')
         art += p.image(0, 230, 1920, 210, p.MEDIA + 'hero_fade.png')
@@ -355,6 +380,9 @@ def home_xml(fixture=False, hubs=None, previews=None):
             '<control type="group"><visible>%s</visible>%s</control>' % (ready[len('<visible>'):-len('</visible>')], p.textbox(74, 207, 900, 100, '$INFO[%s.Plot]' % info, 'wd_body', p.GREY)) +
             button(base + 1, 72, 325, 240, 'Play' if kind_movie else 'Open', play, True, ready + '<onup>%d</onup><onright>%d</onright>' % (base + 1, base + 2) + down, glyph=p.MEDIA + 'play.png') +
             button(base + 2, 330, 325, 240, 'Info', 'SetFocus(%d)' % base, extra=ready + '<onclick>Action(Info)</onclick><onup>%d</onup><onleft>%d</onleft>' % (base + 2, base + 1) + down, glyph='circle-info.png') +
+            label(72, 48, 1500, 90, '$INFO[%s]' % (PREVIEW % (base, 'label')), 'wd_title', extra='<visible>%s</visible>' % waiting) +
+            label(74, 146, 800, 42, '$INFO[%s]' % (PREVIEW % (base, 'sub')), color=p.GREY, extra='<visible>%s</visible>' % waiting) +
+            '<control type="group"><visible>%s</visible>%s</control>' % (waiting, p.textbox(74, 207, 900, 100, '$INFO[%s]' % (PREVIEW % (base, 'plot')), 'wd_body', p.GREY)) +
             label(72, 90, 820, 90, 'Find something to watch', 'wd_heading', extra=empty) +
             label(72, 190, 820, 70, 'Browse Movies or TV to explore titles.', color=p.GREY, extra=empty) + '</control>')
 
@@ -390,7 +418,8 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # PC #122 (real pointer): 24 shorter, so two rows and the gap (470 + 20 + 470) fit the 960 column at the bottom stop. A group that sticks out of the top of the column gets no
             # mouse (IsControlOnScreen wants the whole group inside), and the row above the last one was dead. The list inside is untouched; it overflows by 24 px of empty margin.
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height - ROW_FIT) +
-                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating%s</visible>' % (seen(ident), ident, wanted(key)) +
+                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating%s%s</visible>' % (seen(ident), ident, wanted(key),
+                                                                                    previewing(ident) if previews and (key, n) in previews else '') +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
                       preview_strip(ident, previews[(key, n)])) if previews and (key, n) in previews else '') +
