@@ -39,14 +39,18 @@ def mode(profile):
         return 'fmp4'
 
 
-def command(ffmpeg, source, args, folder, kind='fmp4'):
+ENCODED_SEGMENT = 4      # seconds per piece when the picture is encoded: ffmpeg places the keyframes, so the TV is told after 3 x 4 s, not after 3 pieces of the source's
+                         # own keyframe spacing (PC 2026-12-18: 10.7 s pieces, 32 s made before the TV was told)
+
+
+def command(ffmpeg, source, args, folder, kind='fmp4', segment=SEGMENT):
     """The ffmpeg command line: the source, the picture/sound options of airplay_convert.plan, and the HLS output into `folder`."""
     if kind == 'ts':
         args = [x for n, x in enumerate(args) if x != '-tag:v' and not (n and args[n - 1] == '-tag:v')]
         tail = ['-hls_segment_type', 'mpegts', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.ts', 'index.m3u8']
     else:
         tail = ['-hls_segment_type', 'fmp4', '-hls_fmp4_init_filename', 'init.mp4', '-hls_flags', 'independent_segments', '-hls_segment_filename', 'seg%05d.m4s', 'index.m3u8']      # relative: ffmpeg puts the init file beside where it runs, so it runs in `folder`
-    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error'] + airplay_convert.input_args(args) + ['-i', source] + args + ['-sn', '-dn', '-f', 'hls', '-hls_time', str(SEGMENT), '-hls_playlist_type', 'event'] + tail
+    return [ffmpeg, '-y', '-hide_banner', '-loglevel', 'error'] + airplay_convert.input_args(args) + ['-i', source] + args + ['-sn', '-dn', '-f', 'hls', '-hls_time', str(segment), '-hls_playlist_type', 'event'] + tail
 
 
 def segments_in(playlist_text):
@@ -283,10 +287,14 @@ class StreamConverter(airplay_convert.Converter):
             hevc = any((x.get('codec') or '').lower() == 'hevc' for x in info.get('streams') or [] if x.get('kind') == 'video')
             self.encoded, self.copied_hevc = bool(want and hevc), bool(hevc and not want)
             args = lighter(args)
+            segment = SEGMENT
+            if want:
+                segment = ENCODED_SEGMENT
+                args += ['-force_key_frames', 'expr:gte(t,n_forced*%d)' % ENCODED_SEGMENT]
             self.log('stream: %s (HLS, the TV starts after %d segments)' % (self.says, CUSHION))
             if not playable:
                 return None
-            self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, args, self.folder, self.kind), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+            self.process = subprocess.Popen(command(self.ffmpeg, getattr(self, 'local', None) or self.source, args, self.folder, self.kind, segment), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                             stderr=subprocess.PIPE, creationflags=NO_WINDOW, cwd=self.folder)
             began = time.monotonic()
             deadline = began + WAIT

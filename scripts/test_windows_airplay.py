@@ -838,6 +838,20 @@ class StreamedCast(unittest.TestCase):
         finally:
             c.stop()
 
+    def test_an_encoded_stream_has_4_s_pieces_and_the_tv_gets_the_whole_length(self):
+        """PC 2026-12-18: 10.7 s pieces (32 s made before the TV was told), and the TV said LIVE with 20 min of a 50 min episode (no duration given)."""
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))
+        import airplay_stream as st
+        line = st.command('ffmpeg', 'src', ['-c:v', 'h264_qsv'], 'out', 'ts', st.ENCODED_SEGMENT)
+        self.assertEqual(line[line.index('-hls_time') + 1], '4')
+        text = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/airplay_stream.py').read_text(encoding='utf-8')
+        self.assertIn("args += ['-force_key_frames', 'expr:gte(t,n_forced*%d)' % ENCODED_SEGMENT]", text)
+        ui = (Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap/playontv_ui.py').read_text(encoding='utf-8')
+        self.assertIn("facts['duration'] = float(xbmc.Player().getTotalTime() or 0)", ui)
+        listed = st.full_length('#EXTM3U\n#EXT-X-TARGETDURATION:4\n#EXT-X-PLAYLIST-TYPE:EVENT\n#EXTINF:4.0,\nseg00000.ts\n', 3000)
+        self.assertIn('#EXT-X-PLAYLIST-TYPE:VOD', listed)
+        self.assertTrue(listed.rstrip().endswith('#EXT-X-ENDLIST'))
+
     def test_an_hdr_picture_made_into_h264_gets_normal_colours(self):
         """PC 2026-12-18: an HDR10 episode encoded to H.264 kept its bt2020/PQ tags; the Apple TV read four pieces and showed no picture."""
         sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'migration/windows/service.kodi.windows.bootstrap'))

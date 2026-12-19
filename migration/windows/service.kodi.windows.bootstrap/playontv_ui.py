@@ -727,6 +727,10 @@ def _converter(source, playing, pressed, background=False):
             xbmc.log('Kodi Windows play on TV: container is not MP4, remuxing for the TV', xbmc.LOGINFO)
         video, sound = (xbmc.getInfoLabel('VideoPlayer.VideoCodec') or '').lower(), (xbmc.getInfoLabel('VideoPlayer.AudioCodec') or '').lower()
         facts = {'streams': ([{'kind': 'video', 'codec': {'h265': 'hevc'}.get(video, video)}] if video else []) + ([{'kind': 'audio', 'codec': sound}] if sound else [])}   # Kodi already knows them: no second look at the file
+        try:      # the whole length: the TV is given every piece ahead with an end (airplay_stream.full_length). PC 2026-12-18: without it the TV said LIVE and offered 20 min of a 50 min episode
+            facts['duration'] = float(xbmc.Player().getTotalTime() or 0)
+        except Exception:   # noqa: BLE001
+            facts['duration'] = 0.0
         facts['hdr'] = bool((xbmc.getInfoLabel('VideoPlayer.HdrType') or '').strip())      # hdr10 / dolbyvision / hlg: an H.264 picture gets normal colours (airplay_convert.hdr_video)
 
         own = 'action=own_play' in (xbmc.getInfoLabel('Player.Filenameandpath') or '')      # the app's own stream route (never a Drive library film): its loopback link takes several connections
