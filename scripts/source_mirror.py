@@ -2,14 +2,14 @@
 doesn't happen again", "back up all 3rd party add-ons").
 
 Each build, once its downloads are verified, writes the raw files into the folder named by $KODI_IOS_PRESERVE_DIR (`keep`); the workflow publishes that folder as the release
-`third-party-sources-1` of this repository with a MANIFEST.json (file name -> sha256). When an upstream address fails, `get` falls back to the release copy. A copy is only used
+`third-party-sources-1` of the components repository (onlykappa/kodi-reimagined-components) with a MANIFEST.json (file name -> sha256). When an upstream address fails, `get` falls back to the release copy. A copy is only used
 after the caller's own check passes (the pin the lock files hold: sha256 or Git blob), or, for a file with no pin of its own, after the manifest's digest matches.
 The release is a copy for emergencies, never a replacement: the upstream address is always tried first, so a fixed upstream is still what builds use.
 Everything is injected, so the rules are tested on the host (scripts/test_source_mirror.py)."""
 import hashlib, json, os, urllib.parse
 from pathlib import Path
 
-BASE = 'https://github.com/onlykappa/Kodi-Ios/releases/download/third-party-sources-1'
+BASE = 'https://github.com/onlykappa/kodi-reimagined-components/releases/download/third-party-sources-1'
 MANIFEST = 'MANIFEST.json'
 ENV = 'KODI_IOS_PRESERVE_DIR'
 

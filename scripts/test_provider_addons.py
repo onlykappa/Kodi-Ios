@@ -186,7 +186,7 @@ class PreservedBuild(unittest.TestCase):
         for package in rebuilt.values():
             self.assertNotIn('from_ipa',package)
             self.assertNotEqual(package['sha256'],package['upstream_sha256'])
-            self.assertTrue(providers.mirror_url(lock,package).startswith('https://github.com/onlykappa/Kodi-Ios/releases/download/provider-sources-1/'))
+            self.assertTrue(providers.mirror_url(lock,package).startswith('https://github.com/onlykappa/kodi-reimagined-components/releases/download/provider-sources-1/'))
     def test_a_build_pin_still_works_when_a_lock_names_one(self):
         calls=[]
         ipa=self.fake_ipa();providers._IPA.clear()
@@ -201,13 +201,13 @@ class OwnCopy(unittest.TestCase):
         return {'id':'script.module.example','version':'1.0','url':'https://upstream.invalid/example.zip','sha256':hashlib.sha256(data).hexdigest()}
     def test_upstream_failing_or_changed_falls_back_to_the_copy_but_never_to_other_bytes(self):
         import urllib.error
-        good=b'PK-good';lock={'mirror_base':'https://github.com/onlykappa/Kodi-Ios/releases/download/provider-sources-1'};spec=self.spec(good);seen=[]
+        good=b'PK-good';lock={'mirror_base':'https://github.com/onlykappa/kodi-reimagined-components/releases/download/provider-sources-1'};spec=self.spec(good);seen=[]
         def gone(url):
             seen.append(url)
             if 'upstream' in url:raise urllib.error.HTTPError(url,404,'Not Found',{},None)
             return good
         self.assertEqual(providers.source(spec,gone,lock),good)
-        self.assertEqual(seen,['https://upstream.invalid/example.zip','https://github.com/onlykappa/Kodi-Ios/releases/download/provider-sources-1/script.module.example-1.0.zip'])
+        self.assertEqual(seen,['https://upstream.invalid/example.zip','https://github.com/onlykappa/kodi-reimagined-components/releases/download/provider-sources-1/script.module.example-1.0.zip'])
         changed=lambda url:b'changed' if 'upstream' in url else good
         self.assertEqual(providers.source(spec,changed,lock),good)                       # upstream answers other bytes: the copy is used
         with self.assertRaises(ValueError):providers.source(spec,lambda url:b'other',lock)  # both answer other bytes: refused

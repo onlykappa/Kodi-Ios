@@ -543,7 +543,7 @@ jobs:
           # Kodi's mirror first; if it fails, the kept copy in release third-party-sources-1 (accepted only if it has the same pinned digest).
           if ! { fetch "https://mirrors.kodi.tv/releases/darwin/ios-arm64/$deb" && printf '%s  %s\n' "$want" "$RUNNER_TEMP/customized-foundation/foundation.deb" | sha256sum --check; }; then
             echo "Kodi's mirror failed or differed; trying the kept copy"
-            fetch "https://github.com/${{ github.repository }}/releases/download/third-party-sources-1/$deb"
+            fetch "https://github.com/onlykappa/kodi-reimagined-components/releases/download/third-party-sources-1/$deb"
           fi
           printf '%s  %s\n' "$want" "$RUNNER_TEMP/customized-foundation/foundation.deb" | sha256sum --check
           mkdir -p "$KODI_IOS_PRESERVE_DIR" && cp "$RUNNER_TEMP/customized-foundation/foundation.deb" "$KODI_IOS_PRESERVE_DIR/$deb"
@@ -587,28 +587,26 @@ jobs:
           gh release create "build-$RUN" "$ipa" --repo "$REPO" --target "$DEFAULT" --prerelease --title "Kodi iOS Reimagined (build $RUN)" --notes "Unsigned iPhone test build of $SHA. Install the .ipa with your sideloader as an update."
           # Preserve existing test releases; publishing a build must not delete earlier test artifacts.
       # 2026-11-24 (ISSUE-470): POV's upstream repository began answering 404 and stopped a build. Every pinned third-party source, as this run downloaded and verified it, is
-      # kept as a release of this repository; provider_addons.py falls back to it (digest checked) when an upstream address fails.
+      # kept as a release of the components repository (onlykappa/kodi-reimagined-components); provider_addons.py falls back to it (digest checked) when an upstream address fails.
       - name: Keep a copy of every pinned third-party source (release provider-sources-1)
         if: github.event_name == 'workflow_dispatch'
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          DEFAULT: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ secrets.COMPONENTS_TOKEN || github.token }}
+          REPO: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
         run: |
           python3 -B scripts/preserve_provider_sources.py --inputs "$RUNNER_TEMP/provider-inputs" --output "$RUNNER_TEMP/provider-sources"
           tag=provider-sources-1
           if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then
             gh release upload "$tag" "$RUNNER_TEMP"/provider-sources/* --clobber --repo "$REPO"
           else
-            gh release create "$tag" "$RUNNER_TEMP"/provider-sources/* --repo "$REPO" --target "$DEFAULT" --prerelease --title "Pinned third-party sources" --notes "Copies of the archives pinned in migration/provider-fallback/source-lock.json, each checked against its sha256. Used only when the upstream address fails."
+            gh release create "$tag" "$RUNNER_TEMP"/provider-sources/* --repo "$REPO" --prerelease --title "Pinned third-party sources" --notes "Copies of the archives pinned in migration/provider-fallback/source-lock.json, each checked against its sha256. Used only when the upstream address fails."
           fi
       # 2026-11-24: the same for every other third-party download (official Kodi add-on archives, jurialmunkey's, Elementum client and Burst, CocoScrapers, kodi-six modules, the Kodi 21.3 package).
       - name: Keep a copy of every third-party download (release third-party-sources-1)
         if: github.event_name == 'workflow_dispatch'
         env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          DEFAULT: ${{ github.event.repository.default_branch }}
+          GH_TOKEN: ${{ secrets.COMPONENTS_TOKEN || github.token }}
+          REPO: ${{ vars.COMPONENTS_REPO || 'onlykappa/kodi-reimagined-components' }}
         run: |
           tag=third-party-sources-1
           ls -la "$KODI_IOS_PRESERVE_DIR"
@@ -618,5 +616,5 @@ jobs:
             gh release upload "$tag" "$KODI_IOS_PRESERVE_DIR"/* --clobber --repo "$REPO"
           else
             python3 -B scripts/source_mirror.py --directory "$KODI_IOS_PRESERVE_DIR"
-            gh release create "$tag" "$KODI_IOS_PRESERVE_DIR"/* --repo "$REPO" --target "$DEFAULT" --prerelease --title "Third-party sources (kept copies)" --notes "Copies of every third-party file a build downloads, each already checked against the pin in this repository's lock files. MANIFEST.json lists each file's sha256. Used only when an upstream address fails (scripts/source_mirror.py)."
+            gh release create "$tag" "$KODI_IOS_PRESERVE_DIR"/* --repo "$REPO" --prerelease --title "Third-party sources (kept copies)" --notes "Copies of every third-party file a build downloads, each already checked against the pin in this repository's lock files. MANIFEST.json lists each file's sha256. Used only when an upstream address fails (scripts/source_mirror.py)."
           fi

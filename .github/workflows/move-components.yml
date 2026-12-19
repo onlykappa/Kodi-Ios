@@ -1,6 +1,6 @@
 name: Move component releases
 # Manual only. Copies the build-component releases (kodi-airplay-*, kodi-glassbar-*, kodi-ios-portrait-*,
-# elementum-engine-*) from this repository to the components repository, so this repository's Releases page lists
+# elementum-engine-*, and the two kept-source backups provider-sources-1 and third-party-sources-1) from this repository to the components repository, so this repository's Releases page lists
 # only the app builds. Each copy keeps its tag, title, notes and files, and every file is checked by sha256.
 #   mode=copy    copy what is missing (safe to run again). Nothing here is deleted.
 #   mode=delete  delete this repository's copies, only where the components repository holds the same files.
@@ -29,7 +29,7 @@ jobs:
           [ -n "$DST_TOKEN" ] || { echo "COMPONENTS_TOKEN secret is missing"; exit 1; }
           case "$MODE" in copy|delete) ;; *) echo "mode must be copy or delete"; exit 1;; esac
           tags=$(GH_TOKEN=$SRC_TOKEN gh api "repos/$SRC/releases?per_page=100" --paginate \
-            --jq '.[] | select(.tag_name | test("^(kodi-airplay|kodi-glassbar|kodi-ios-portrait)-r[0-9]+$|^elementum-engine-[0-9a-f]+-r[0-9]+$")) | .tag_name')
+            --jq '.[] | select(.tag_name | test("^(kodi-airplay|kodi-glassbar|kodi-ios-portrait)-r[0-9]+$|^elementum-engine-[0-9a-f]+-r[0-9]+$|^(provider|third-party)-sources-1$")) | .tag_name')
           echo "component releases here: $(echo "$tags" | grep -c . || true)"
           fail=0
           for tag in $tags; do
