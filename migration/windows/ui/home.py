@@ -346,6 +346,17 @@ def preview_strip(ident, posters):
     return xml
 
 
+def above_preview(ident, n, first, ids, shown):
+    """A row above its tab's first preview strip takes no room while it is empty and that strip is still drawn. PC 2026-12-18 (screenshots 0.5 s apart, Movies tapped 2 s
+    after a cold start): the hero's preview was there at once but black below it for 4 s, because Continue Watching and the library row, both still loading, held their
+    full height and pushed the Popular Movies preview off the bottom; on a new profile both then turned out empty. Not tied to the strip's own list: when Popular Movies
+    arrived first the two empty rows took their room back while still loading and the page went black below the hero again for 2 s. A row with items always shows."""
+    if first is None or n >= first:
+        return shown
+    strip = ids[first]
+    return '[%s] + ![Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(%s)]' % (shown, ident, PREVIEW % (strip, '0.poster'))
+
+
 def previewing(ident):
     """A row with a preview strip stays in the column while the strip is drawn (its list is still empty and the service has its copy)."""
     return ' | [Integer.IsEqual(Container(%d).NumItems,0) + !String.IsEmpty(%s)]' % (ident, PREVIEW % (ident, '0.poster'))
@@ -394,6 +405,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
         def toward(tag, order, end):
             return ''.join('<%s condition="%s">%d</%s>' % (tag, seen(i), i, tag) for i in order) + '<%s>%d</%s>' % (tag, end, tag)
         out = hero(key, key != 'tv', toward('ondown', ids, base + 1))   # no rows: Down stays on the hero (it never wraps to the top)
+        first_preview = min([n for (k, n) in (previews or {}) if k == key], default=None)
         for n, (title, target, source, style) in enumerate(rows):
             ident = ids[n]
             wide = style == STYLE_CARD
@@ -418,8 +430,8 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # PC #122 (real pointer): 24 shorter, so two rows and the gap (470 + 20 + 470) fit the 960 column at the bottom stop. A group that sticks out of the top of the column gets no
             # mouse (IsControlOnScreen wants the whole group inside), and the row above the last one was dead. The list inside is untouched; it overflows by 24 px of empty margin.
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height - ROW_FIT) +
-                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating%s%s</visible>' % (seen(ident), ident, wanted(key),
-                                                                                    previewing(ident) if previews and (key, n) in previews else '') +
+                    '<visible allowhiddenfocus="true">%s</visible>' % above_preview(ident, n, first_preview, ids, '%s | Container(%d).IsUpdating%s%s' % (
+                        seen(ident), ident, wanted(key), previewing(ident) if previews and (key, n) in previews else '')) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
                       preview_strip(ident, previews[(key, n)])) if previews and (key, n) in previews else '') +

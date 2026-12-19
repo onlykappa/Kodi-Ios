@@ -1135,6 +1135,25 @@ class LibraryAndSearchHubs(unittest.TestCase):
         cached = {'movies': {'rows': [('Popular', 'videos', '$VAR[Portrait_Cache_Row_movies_3]', 'poster')]}}
         self.assertEqual(home.row_previews(cached, '', {}), {('movies', 0): []})   # a saved-copy row gets a strip with no shipped copy
 
+    def test_an_empty_row_above_the_first_preview_takes_no_room_while_the_preview_shows(self):
+        """PC 2026-12-18: Movies tapped 2 s after a cold start showed the hero's preview and black below it for 4 s: Continue Watching and the library row, still loading,
+        held their height and pushed the Popular Movies preview off the screen."""
+        home = importlib.util.module_from_spec(importlib.util.spec_from_file_location('wh3', str(Path(__file__).resolve().parents[1] / 'migration/windows/ui/home.py')))
+        home.__spec__.loader.exec_module(home)
+        hubs = {k: {'hero': ('videos', '$VAR[Portrait_Cache_Hero_%s]' % k),
+                    'rows': [('Continue', 'videos', 'plugin://c', 'card'), ('Library', 'videos', 'videodb://movies/titles/', 'poster'),
+                             ('Popular', 'videos', '$VAR[Portrait_Cache_Row_%s_3]' % k, 'poster'), ('Later', 'videos', '$VAR[Portrait_Cache_Row_%s_4]' % k, 'poster')]}
+                for k in ('home', 'movies', 'tv')}
+        root = ET.fromstring(home.home_xml(False, hubs, home.row_previews(hubs, '', {})))
+        def group(ident):
+            return [g for g in root.iter('control') if g.get('type') == 'group' and any(c.get('id') == str(ident) for c in g)][0].findtext('visible')
+        for above in (15001, 15002, 25001, 25002, 5001, 5002):
+            strip = above - above % 1000 + 3
+            self.assertTrue(group(above).endswith('+ ![Integer.IsEqual(Container(%d).NumItems,0) + '
+                                                  '!String.IsEmpty(Window(Home).Property(Portrait.Preview.%d.0.poster))]' % (above, strip)), above)   # a row with items always shows
+        for ident in (15003, 15004):
+            self.assertNotIn('+ ![Integer.IsEqual', group(ident))
+
     def test_heroes_and_first_rows_draw_the_services_copy_while_their_list_is_empty(self):
         """Owner 2026-12-18: 'still took about 3 seconds, it needs to be instant just like home'. Movies' and TV's heroes came 4-5 s after Home on a cold start."""
         home = importlib.util.module_from_spec(importlib.util.spec_from_file_location('wh2', str(Path(__file__).resolve().parents[1] / 'migration/windows/ui/home.py')))
