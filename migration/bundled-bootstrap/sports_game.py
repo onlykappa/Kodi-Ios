@@ -933,10 +933,10 @@ def run(game, provider=None, clock=time.time, search=False):
             busy=lambda:bool(home.getProperty(sports_opening.CARD) or home.getProperty(sports_opening.EARLY))   # the opening card is still trying sources
             why=return_after_play(xbmc.Player(),xbmc.Monitor(),log=log,after=after,busy=busy)
             if why:
-                try:again=provider.game(game_id) or game
-                except Exception:again=game
+                # The game as the page had it, not provider.game(): on the PC (2026-12-18) that lookup took 19 s after Stop, so Home showed, took the person's taps and
+                # the page then came up over whatever they had opened. The page refreshes the score itself as it opens.
                 log('sports: game page: back after %s' % {'video':'the video','game':'Back to the game','again':'Look again'}.get(why,why))
-                run(again,provider=provider,clock=clock,search=(why=='again'))
+                run(game,provider=provider,clock=clock,search=(why=='again'))
         except Exception as error:
             log('sports: game page: return after the video failed (%s)' % type(error).__name__)
 

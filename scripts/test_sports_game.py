@@ -31,6 +31,12 @@ def until(predicate):
 
 
 class PcSearchWindow(unittest.TestCase):
+    def test_the_page_comes_back_after_the_video_without_looking_the_game_up_again(self):
+        """PC 2026-12-18: provider.game() after Stop took 19 s; Home took the person's taps and the page then came up over what they had opened."""
+        text = (Path(__file__).resolve().parents[1] / 'migration/bundled-bootstrap/sports_game.py').read_text(encoding='utf-8')
+        self.assertIn("run(game,provider=provider,clock=clock,search=(why=='again'))", text)
+        self.assertNotIn('again=provider.game(game_id)', text)
+
     def test_windows_says_no_sources_after_30_s_or_2_s_after_an_empty_search_and_the_phone_keeps_its_windows(self):
         self.assertEqual(game_page.search_window(True), (30, 2))   # owner PC 2026-12-18: the first streams came 18 s in
         self.assertEqual(game_page.search_window(False), (game_page.AUTO_SEARCH, 20))
@@ -354,7 +360,7 @@ class Controller(unittest.TestCase):
         source = inspect.getsource(game_page.run)
         self.assertIn("handoff['on']=True", source)
         self.assertIn("if os.name == 'nt' and handoff['on']:", source)
-        self.assertIn("run(again,provider=provider,clock=clock,search=(why=='again'))", source)
+        self.assertIn("run(game,provider=provider,clock=clock,search=(why=='again'))", source)
 
     def test_on_windows_a_row_tap_opens_its_sheet_and_does_not_play(self):
         """Approved Windows sources mockup ("Tap a source: what was checked"); PC #139: a tap played at once. Play this source in the sheet plays it."""
