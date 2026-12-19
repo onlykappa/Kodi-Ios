@@ -222,6 +222,18 @@ ONCE = '!Player.HasVideo + !Window.Previous(fullscreenvideo) + !Window.Previous(
 SEEN_ON_LOAD += ('<onload condition="%s">SetProperty(Portrait.Warm,1,home)</onload>' % ONCE +
                  '<onload condition="%s">SetProperty(Portrait.Warmed,1,home)</onload>' % ONCE)
 WARM_TIME = None           # no longer cleared (see above)
+# Kodi fetches the rows one plugin call after another in page order: all of Home's, then Movies', then TV's (about 14 s on a warm PC). A tab tapped in those first seconds was
+# blank until the owner went back (PC log 2026-12-18: Movies tapped 4 s after Home, its rows asked 3-6 s later). So only each tab's hero and first FIRST_ROWS rows load at once
+# (9 lists: what shows without scrolling) and the rows below wait for Portrait.Deep, set DEEP_TIME after Home loads and kept for the session.
+FIRST_ROWS = 2
+DEEP_TIME = '00:02'
+DEEP = '!String.IsEmpty(Window(Home).Property(Portrait.Deep))'
+SEEN_ON_LOAD += ('<onload condition="String.IsEmpty(Window(Home).Property(Portrait.Deep))">AlarmClock(KodiDeep,SetProperty(Portrait.Deep,1,home),%s,silent)</onload>' % DEEP_TIME)
+
+
+def deep(n, text):
+    """A row's visible condition, held back until Portrait.Deep when it is below the first FIRST_ROWS (see DEEP above)."""
+    return text if n < FIRST_ROWS else '[%s] + %s' % (text, DEEP)
 
 
 def warm(key):
@@ -380,7 +392,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # The column is 960 high; the hero takes 440 + a 20 gap, so a poster row must fit in 500 or the first row never gets a hover, a click or a right-click
             # until the page is scrolled (PC test: "poster clicks, hover rim and right-click do nothing"; found on the rig, the row was 519 high). 74 + 420 = 494.
             height = 292 if wide else 420
-            hide = '<visible allowhiddenfocus="true">%s%s</visible>' % (seen(ident), wanted(key))
+            hide = '<visible allowhiddenfocus="true">%s</visible>' % deep(n, seen(ident) + wanted(key))
             # Title and row are ONE group child of the column. Lists placed straight in a column's grouplist took Left and Right but swallowed Up and
             # Down (rig, review 2026-12-10: focus stuck on Continue Watching); inside a group the explicit onup / ondown targets are followed.
             # The row's GROUP hides with the row. A group keeps its declared height in the column even when everything inside it is hidden, so on a PC with
@@ -390,7 +402,7 @@ def home_xml(fixture=False, hubs=None, previews=None):
             # PC #122 (real pointer): 24 shorter, so two rows and the gap (470 + 20 + 470) fit the 960 column at the bottom stop. A group that sticks out of the top of the column gets no
             # mouse (IsControlOnScreen wants the whole group inside), and the row above the last one was dead. The list inside is untouched; it overflows by 24 px of empty margin.
             out += ('<control type="group"><left>0</left><top>0</top><width>1920</width><height>%d</height>' % (ROW_GAP + height - ROW_FIT) +
-                    '<visible allowhiddenfocus="true">%s | Container(%d).IsUpdating%s</visible>' % (seen(ident), ident, wanted(key)) +
+                    '<visible allowhiddenfocus="true">%s</visible>' % deep(n, '%s | Container(%d).IsUpdating%s' % (seen(ident), ident, wanted(key))) +
                     label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>%s</visible>' % seen(ident)) +
                     ((label(72, 0, 1200, 54, title, 'wd_heading', extra='<visible>Integer.IsEqual(Container(%d).NumItems,0)</visible>' % ident) +
                       preview_strip(ident, previews[(key, n)])) if previews and (key, n) in previews else '') +

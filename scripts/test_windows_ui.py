@@ -75,6 +75,18 @@ class DesktopHome(unittest.TestCase):
             text = ' '.join(filter(None, [row.findtext('visible'), group.findtext('visible')]))
             self.assertIn('[!String.IsEmpty(Window(Home).Property(Portrait.Warm)) + !String.IsEqual(Window(Home).Property(Portrait.Tab),%s)]' % tab, text)
 
+    def test_each_tab_loads_its_hero_and_first_rows_before_the_rows_below(self):
+        """Owner 2026-12-18: Movies and TV tapped seconds after start were blank (Kodi fetched every Home row first). Rows below the first two of every tab wait for Portrait.Deep,
+        set once, two seconds after Home loads, so the 9 lists that show without scrolling are asked first."""
+        x = ui.home_xml(True)
+        root = ET.fromstring(x)
+        self.assertIn('AlarmClock(KodiDeep,SetProperty(Portrait.Deep,1,home),%s,silent)' % ui.DEEP_TIME, x)
+        self.assertNotIn('ClearProperty(Portrait.Deep', x)
+        for first, later in ((5001, 5003), (15002, 15003), (25002, 25004)):
+            lists = {c.get('id'): c for c in root.iter('control') if c.get('type') == 'list'}
+            self.assertNotIn('Portrait.Deep', lists[str(first)].findtext('visible'))
+            self.assertTrue(lists[str(later)].findtext('visible').endswith('] + ' + ui.DEEP), later)
+
     def test_movies_and_tv_rows_stay_processed_while_their_tab_is_open(self):
         """Owner 2026-12-17: Movies and TV opened with no rows until Library and back. A row hidden for having no items is not processed, so the source
         that arrives after the tab opens was never fetched. While its tab is the open one, marked seen and inside its load window the row stays shown, so it fetches."""
@@ -1976,7 +1988,7 @@ class HomeRowsNavigate(unittest.TestCase):
                 shown = group.find('visible')
                 self.assertIsNotNone(shown, row_id)
                 self.assertEqual(shown.get('allowhiddenfocus'), 'true', row_id)
-                self.assertTrue(shown.text.startswith('Integer.IsGreater(Container(%s).NumItems,0) | Container(%s).IsUpdating' % (row_id, row_id)), row_id)   # a Movies or TV row adds its open-tab term
+                self.assertTrue(shown.text.lstrip('[').startswith('Integer.IsGreater(Container(%s).NumItems,0) | Container(%s).IsUpdating' % (row_id, row_id)), row_id)   # a Movies or TV row adds its open-tab term
                 checked += 1
         self.assertGreater(checked, 3)
 
